@@ -1,1 +1,68 @@
-(()=>{const code=(new URLSearchParams(location.search).get("codigo")||"").replace(/\D/g,""),name=document.getElementById("city-name"),state=document.getElementById("city-state"),label=document.getElementById("city-code");if(!/^\d{7}$/.test(code)){name.textContent="Município não identificado";state.textContent="Volte ao mapa e selecione um município válido.";label.textContent="Código IBGE: inválido";return}label.textContent="Código IBGE: "+code;fetch("https://servicodados.ibge.gov.br/api/v1/localidades/municipios/"+code).then(r=>{if(!r.ok)throw Error("not found");return r.json()}).then(c=>{name.textContent=c.nome;const uf=c.microrregiao?.mesorregiao?.UF||c["regiao-imediata"]?.["regiao-intermediaria"]?.UF;state.textContent=uf?uf.nome+" · "+uf.sigla:"Brasil";document.title=c.nome+" — VERITAS BRASIL"}).catch(()=>{name.textContent="Município não encontrado";state.textContent="Não foi possível consultar o cadastro oficial do IBGE."})})();
+(() => {
+  const code = (new URLSearchParams(location.search).get("codigo") || "").replace(/\D/g, "");
+  const name = document.getElementById("city-name");
+  const state = document.getElementById("city-state");
+  const label = document.getElementById("city-code");
+  const populationCard = document.querySelector(".card");
+
+  if (!/^\d{7}$/.test(code)) {
+    name.textContent = "Município não identificado";
+    state.textContent = "Volte ao mapa e selecione um município válido.";
+    label.textContent = "Código IBGE: inválido";
+    return;
+  }
+
+  label.textContent = "Código IBGE: " + code;
+
+  function getJson(url) {
+    return fetch(url).then(response => {
+      if (!response.ok) throw new Error("HTTP " + response.status + " em " + url);
+      return response.json();
+    });
+  }
+
+  Promise.allSettled([
+    getJson("/api/v1/territorio/municipios"),
+    getJson("/api/v1/indicadores/populacao?year=2022")
+  ]).then(([municipalitiesResult, populationResult]) => {
+    if (municipalitiesResult.status === "fulfilled") {
+      const city = (municipalitiesResult.value.data || []).find(item => item.code === code);
+      if (city) {
+        name.textContent = city.name;
+        state.textContent = city.stateName ? city.stateName + " · " + city.state : "Brasil";
+        document.title = city.name + " — VERITAS BRASIL";
+      } else {
+        name.textContent = "Município não localizado";
+        state.textContent = "O código não foi localizado no cadastro oficial consultado.";
+      }
+    } else {
+      console.error(municipalitiesResult.reason);
+      name.textContent = "Não foi possível carregar o município";
+      state.textContent = "O cadastro oficial está temporariamente indisponível.";
+    }
+
+    if (populationResult.status !== "fulfilled") {
+      console.error(populationResult.reason);
+      populationCard.querySelector("h2").textContent = "População temporariamente indisponível";
+      populationCard.querySelector("p").textContent = "A consulta ao IBGE/SIDRA falhou agora. Nenhum valor foi estimado ou preenchido artificialmente.";
+      return;
+    }
+
+    const record = (populationResult.value.data || []).find(item => item.municipalityCode === code);
+    if (!record) {
+      populationCard.querySelector("h2").textContent = "Dado indisponível";
+      populationCard.querySelector("p").textContent = "Não foi localizado um valor válido para este município no conjunto consultado.";
+      return;
+    }
+
+    populationCard.querySelector("h2").textContent = Number(record.value).toLocaleString("pt-BR") + " habitantes";
+    populationCard.querySelector("p").textContent = "Censo Demográfico 2022 · População residente. Data de referência: 1º de agosto de 2022. Fonte: IBGE/SIDRA, tabela 4709, variável 93.";
+    const source = document.createElement("a");
+    source.href = "https://sidra.ibge.gov.br/tabela/4709";
+    source.target = "_blank";
+    source.rel = "noreferrer";
+    source.textContent = "Consultar tabela oficial ↗";
+    source.style.cssText = "display:inline-block;margin-top:10px;color:var(--cyan);font-size:10px;font-weight:700";
+    populationCard.append(source);
+  });
+})();
