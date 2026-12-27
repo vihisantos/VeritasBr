@@ -16,6 +16,15 @@
 
   document.getElementById("year").textContent = new Date().getFullYear();
 
+  if (typeof maplibregl === "undefined") {
+    setStatus("Mapa indisponível neste navegador");
+    const message = document.createElement("p");
+    message.className = "map-error";
+    message.textContent = "Não foi possível carregar o componente do mapa. Recarregue a página para tentar de novo.";
+    stage.append(message);
+    return;
+  }
+
   const map = new maplibregl.Map({
     container: "map",
     style: {
@@ -150,7 +159,7 @@
         id: "municipios-base",
         type: "fill",
         source: "municipios",
-        paint: { "fill-color": "#167f83", "fill-opacity": 0.78, "fill-outline-color": "#9ce4d7" }
+        paint: { "fill-color": "#1b9aaa", "fill-opacity": 0.85, "fill-outline-color": "#b9f2e4" }
       });
       map.addLayer({
         id: "municipio-hover",
@@ -161,7 +170,11 @@
       });
 
       count.textContent = geojson.features.length.toLocaleString("pt-BR") + " feições territoriais";
-      map.fitBounds([[-74.2, -34.2], [-34.5, 5.4]], { padding: { top: 45, bottom: 45, left: 35, right: 35 }, duration: 0 });
+      map.resize();
+      const brazilBounds = [[-74.2, -34.2], [-34.5, 5.4]];
+      const fitBrazil = duration => map.fitBounds(brazilBounds, { padding: { top: 45, bottom: 45, left: 35, right: 35 }, duration });
+      fitBrazil(0);
+      window.addEventListener("resize", () => map.resize());
       setStatus("Mapa territorial carregado · carregando dados municipais…");
 
       map.on("mousemove", "municipios-base", event => {
@@ -185,6 +198,41 @@
           openMunicipality(code);
         }
       });
+
+      const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const finePointer = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+      if (finePointer && !reduceMotion) {
+        let cursorLngLat = null;
+        let zoomFrame = null;
+        const zoomStep = () => {
+          zoomFrame = null;
+          if (!cursorLngLat) return;
+          const zoom = map.getZoom();
+          const center = map.getCenter();
+          const targetZoom = 7;
+          if (zoom < targetZoom - 0.01) {
+            map.jumpTo({
+              center: [
+                center.lng + (cursorLngLat.lng - center.lng) * 0.045,
+                center.lat + (cursorLngLat.lat - center.lat) * 0.045
+              ],
+              zoom: zoom + (targetZoom - zoom) * 0.014
+            });
+            zoomFrame = requestAnimationFrame(zoomStep);
+          }
+        };
+        map.on("mousemove", event => {
+          cursorLngLat = event.lngLat;
+          if (!zoomFrame) zoomFrame = requestAnimationFrame(zoomStep);
+        });
+        map.getCanvas().addEventListener("mouseleave", () => {
+          cursorLngLat = null;
+          if (zoomFrame) cancelAnimationFrame(zoomFrame);
+          zoomFrame = null;
+          hideTooltip();
+          fitBrazil(900);
+        });
+      }
 
       loadSupplementaryData();
     } catch (error) {
