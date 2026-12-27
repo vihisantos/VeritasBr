@@ -26,6 +26,41 @@ module.exports = async function handler(req, res) {
 
     if (municipalities.length < 5000) throw new Error("Cadastro municipal incompleto.");
 
+    // Este endpoint é o próprio universo de referência dos demais. A cobertura
+    // aqui é medida contra a resposta da fonte: linhas descartadas por código
+    // ou nome inválidos contam como ausentes, mesmo quando o código não pode
+    // ser listado. Presença no cadastro não garante geometria nem população.
+    const missingMunicipalities = rows
+      .map(city => {
+        const uf = city.microrregiao?.mesorregiao?.UF
+          || city["regiao-imediata"]?.["regiao-intermediaria"]?.UF;
+        return { code: String(city.id), name: city.nome || null, state: uf?.sigla || null };
+      })
+      .filter(city => !/^\d{7}$/.test(city.code) || !city.name);
+    const coverage = {
+      status: municipalities.length < rows.length ? "partial" : "complete",
+      referenceUniverse: "cadastro de municípios da API de Localidades do IBGE (resposta da fonte)",
+      referenceSource: "IBGE — API de Localidades",
+      referenceSourceUrl: SOURCE,
+      returnedCount: municipalities.length,
+      referenceCount: rows.length,
+      missingCount: rows.length - municipalities.length,
+      missingCodes: missingMunicipalities
+        .map(city => city.code)
+        .filter(code => /^\d{7}$/.test(code)),
+      missingMunicipalities,
+      unexpectedCount: 0,
+      unexpectedCodes: [],
+      limitation: "Cobertura medida contra a própria resposta do cadastro de "
+        + "municípios da API de Localidades do IBGE no momento da coleta; a "
+        + "completude desse cadastro em relação ao universo real de municípios "
+        + "não é verificada de forma independente neste endpoint. Presença no "
+        + "cadastro não garante geometria nem população nos conjuntos "
+        + "complementares: a cobertura de cada um é divulgada em "
+        + "metadata.coverage dos endpoints de malha e de população, e nenhum "
+        + "valor ausente é estimado ou preenchido."
+    };
+
     res.setHeader("Cache-Control", "public, s-maxage=86400, stale-while-revalidate=604800");
     return res.status(200).json({
       data: municipalities,
@@ -35,6 +70,7 @@ module.exports = async function handler(req, res) {
         territorialLevel: "municípios",
         identifier: "código IBGE de sete dígitos",
         recordCount: municipalities.length,
+        coverage,
         retrievedAt: new Date().toISOString()
       }
     });
