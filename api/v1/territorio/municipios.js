@@ -3,10 +3,10 @@ const SOURCE = "https://servicodados.ibge.gov.br/api/v1/localidades/municipios";
 module.exports = async function handler(req, res) {
   if (req.method !== "GET") {
     res.setHeader("Allow", "GET");
+    res.setHeader("Cache-Control", "no-store");
     return res.status(405).json({ error: "Método não permitido." });
   }
 
-  res.setHeader("Cache-Control", "public, s-maxage=86400, stale-while-revalidate=604800");
   try {
     const upstream = await fetch(SOURCE, { signal: AbortSignal.timeout(12000) });
     if (!upstream.ok) throw new Error("IBGE respondeu HTTP " + upstream.status);
@@ -26,6 +26,7 @@ module.exports = async function handler(req, res) {
 
     if (municipalities.length < 5000) throw new Error("Cadastro municipal incompleto.");
 
+    res.setHeader("Cache-Control", "public, s-maxage=86400, stale-while-revalidate=604800");
     return res.status(200).json({
       data: municipalities,
       metadata: {
@@ -39,6 +40,7 @@ module.exports = async function handler(req, res) {
     });
   } catch (error) {
     console.error("VERITAS municipalities:", error);
+    res.setHeader("Cache-Control", "no-store");
     return res.status(502).json({ error: "Não foi possível obter o cadastro municipal oficial.", source: "IBGE" });
   }
 };

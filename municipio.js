@@ -13,23 +13,42 @@
   }
 
   label.textContent = "Código IBGE: " + code;
-  Promise.all([
-    fetch("/api/v1/territorio/municipios").then(response => {
-      if (!response.ok) throw new Error("Cadastro municipal indisponível");
-      return response.json();
-    }),
-    fetch("/api/v1/indicadores/populacao?year=2022").then(response => {
-      if (!response.ok) throw new Error("População indisponível");
-      return response.json();
-    })
-  ]).then(([municipalities, population]) => {
-    const city = (municipalities.data || []).find(item => item.code === code);
-    if (!city) throw new Error("Município não localizado no cadastro oficial.");
-    name.textContent = city.name;
-    state.textContent = city.stateName ? city.stateName + " · " + city.state : "Brasil";
-    document.title = city.name + " — VERITAS BRASIL";
 
-    const record = (population.data || []).find(item => item.municipalityCode === code);
+  function getJson(url) {
+    return fetch(url).then(response => {
+      if (!response.ok) throw new Error("HTTP " + response.status + " em " + url);
+      return response.json();
+    });
+  }
+
+  Promise.allSettled([
+    getJson("/api/v1/territorio/municipios"),
+    getJson("/api/v1/indicadores/populacao?year=2022")
+  ]).then(([municipalitiesResult, populationResult]) => {
+    if (municipalitiesResult.status === "fulfilled") {
+      const city = (municipalitiesResult.value.data || []).find(item => item.code === code);
+      if (city) {
+        name.textContent = city.name;
+        state.textContent = city.stateName ? city.stateName + " · " + city.state : "Brasil";
+        document.title = city.name + " — VERITAS BRASIL";
+      } else {
+        name.textContent = "Município não localizado";
+        state.textContent = "O código não foi localizado no cadastro oficial consultado.";
+      }
+    } else {
+      console.error(municipalitiesResult.reason);
+      name.textContent = "Não foi possível carregar o município";
+      state.textContent = "O cadastro oficial está temporariamente indisponível.";
+    }
+
+    if (populationResult.status !== "fulfilled") {
+      console.error(populationResult.reason);
+      populationCard.querySelector("h2").textContent = "População temporariamente indisponível";
+      populationCard.querySelector("p").textContent = "A consulta ao IBGE/SIDRA falhou agora. Nenhum valor foi estimado ou preenchido artificialmente.";
+      return;
+    }
+
+    const record = (populationResult.value.data || []).find(item => item.municipalityCode === code);
     if (!record) {
       populationCard.querySelector("h2").textContent = "Dado indisponível";
       populationCard.querySelector("p").textContent = "Não foi localizado um valor válido para este município no conjunto consultado.";
@@ -45,11 +64,5 @@
     source.textContent = "Consultar tabela oficial ↗";
     source.style.cssText = "display:inline-block;margin-top:10px;color:var(--cyan);font-size:10px;font-weight:700";
     populationCard.append(source);
-  }).catch(error => {
-    console.error(error);
-    name.textContent = "Não foi possível carregar o município";
-    state.textContent = "O cadastro oficial está temporariamente indisponível.";
-    populationCard.querySelector("h2").textContent = "Dados indisponíveis";
-    populationCard.querySelector("p").textContent = "Tente novamente mais tarde. Nenhum valor foi estimado ou preenchido artificialmente.";
   });
 })();

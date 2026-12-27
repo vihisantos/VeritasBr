@@ -12,6 +12,7 @@
   const populationByCode = new Map();
   let hoveredCode = null;
   let lastTouchCode = null;
+  let populationLoaded = false;
 
   document.getElementById("year").textContent = new Date().getFullYear();
 
@@ -62,9 +63,9 @@
     name.textContent = city?.name || "Município";
     state.textContent = (city?.state ? city.state + " · " : "") + "Código IBGE " + code;
 
-    if (population === undefined) {
+    if (population === undefined && !populationLoaded) {
       residents.textContent = "Carregando população do Censo 2022…";
-    } else if (population === null) {
+    } else if (population === undefined || population === null) {
       residents.textContent = "População não disponível nesta consulta.";
     } else {
       residents.textContent = Number(population).toLocaleString("pt-BR") + " habitantes";
@@ -124,6 +125,7 @@
       console.warn("População SIDRA indisponível:", populationResult.reason);
     }
 
+    populationLoaded = true;
     if (hoveredCode) renderTooltip(hoveredCode);
     if (populationResult.status === "fulfilled") {
       setStatus("Dados do Censo 2022 carregados · fonte IBGE/SIDRA");
@@ -158,7 +160,7 @@
         filter: ["==", ["get", "veritas_code"], ""]
       });
 
-      count.textContent = geojson.features.length.toLocaleString("pt-BR") + " municípios";
+      count.textContent = geojson.features.length.toLocaleString("pt-BR") + " feições territoriais";
       map.fitBounds([[-74.2, -34.2], [-34.5, 5.4]], { padding: { top: 45, bottom: 45, left: 35, right: 35 }, duration: 0 });
       setStatus("Mapa territorial carregado · carregando dados municipais…");
 

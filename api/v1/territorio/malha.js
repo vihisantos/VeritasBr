@@ -3,10 +3,10 @@ const SOURCE = "https://servicodados.ibge.gov.br/api/v3/malhas/paises/BR?intrarr
 module.exports = async function handler(req, res) {
   if (req.method !== "GET") {
     res.setHeader("Allow", "GET");
+    res.setHeader("Cache-Control", "no-store");
     return res.status(405).json({ error: "Método não permitido." });
   }
 
-  res.setHeader("Cache-Control", "public, s-maxage=86400, stale-while-revalidate=604800");
   try {
     const upstream = await fetch(SOURCE, { signal: AbortSignal.timeout(15000) });
     if (!upstream.ok) throw new Error("IBGE respondeu HTTP " + upstream.status);
@@ -25,6 +25,7 @@ module.exports = async function handler(req, res) {
 
     if (features.length < 5000) throw new Error("Cobertura municipal incompleta: " + features.length + " feições válidas.");
 
+    res.setHeader("Cache-Control", "public, s-maxage=86400, stale-while-revalidate=604800");
     return res.status(200).json({
       data: { type: "FeatureCollection", features },
       metadata: {
@@ -38,6 +39,7 @@ module.exports = async function handler(req, res) {
     });
   } catch (error) {
     console.error("VERITAS municipal mesh:", error);
+    res.setHeader("Cache-Control", "no-store");
     return res.status(502).json({ error: "Não foi possível obter a malha municipal oficial.", source: "IBGE" });
   }
 };
