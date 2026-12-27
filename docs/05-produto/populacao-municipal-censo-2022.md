@@ -10,7 +10,7 @@ A interface consome endpoints próprios hospedados como funções serverless na 
 | `/api/v1/territorio/municipios` | Cadastro municipal com nome, UF e código IBGE. |
 | `/api/v1/indicadores/populacao?year=2022` | População residente municipal do Censo 2022. |
 
-Os endpoints aceitam somente GET, validam a resposta upstream e retornam erro 502 quando a fonte oficial falha. As respostas usam cache HTTP da plataforma Vercel (`s-maxage=86400`, `stale-while-revalidate=604800`). Não há credenciais no navegador.
+Os endpoints aceitam somente GET, validam a resposta upstream e retornam erro 502 quando a fonte oficial falha. As respostas usam cache HTTP da plataforma Vercel (`s-maxage=86400`, `stale-while-revalidate=604800`), com uma exceção: resposta de malha ou população com cobertura `unverified`, por falha transitória da consulta complementar ao cadastro de referência, usa cache curto (`s-maxage=300`, `stale-while-revalidate=600`) para a divulgação de cobertura ser refeita logo depois. Não há credenciais no navegador.
 
 ## Fontes e conceitos
 
@@ -43,14 +43,15 @@ Os endpoints aceitam somente GET, validam a resposta upstream e retornam erro 50
 
 Cada endpoint publica `metadata.coverage`, calculado na coleta, sem remover nem mudar o significado dos campos que já existiam:
 
-- `status`: `complete`, `partial` ou `unverified`.
+- `status`: `complete`, `partial` ou `unverified`. O status mede ausência em relação à referência: código retornado fora do cadastro de referência é divulgado em `unexpectedCodes` e, sozinho, não muda o status, então `complete` não afirma igualdade exata entre os conjuntos retornado e de referência. No endpoint do próprio cadastro, código duplicado na resposta da fonte também rebaixa o status para `partial`, porque os códigos únicos retornados ficam abaixo do total de linhas, sem que o município eventualmente ausente possa ser identificado a partir da resposta.
 - `referenceUniverse`, `referenceSource` e `referenceSourceUrl`: em relação a quê a cobertura é medida. Para malha e população, o universo de referência é o cadastro de municípios da API de Localidades do IBGE. Para o próprio cadastro, a referência é a resposta da fonte, e a completude dela em relação ao universo real de municípios não é verificada de forma independente nesse endpoint.
-- `referenceCount` e `returnedCount`: tamanho do universo de referência e quantidade retornada pelo endpoint.
-- `missingCount`, `missingCodes` e `missingMunicipalities`: municípios do cadastro ausentes no conjunto retornado, com código, nome e UF vindos do cadastro.
+- `referenceCount` e `returnedCount`: tamanho do universo de referência e quantidade de itens retornados pelo endpoint. `returnedCount` conta itens, inclusive duplicados, enquanto ausência e inesperado são calculados por conjunto de códigos.
+- `duplicateCount` e `duplicateCodes`: códigos repetidos no conjunto retornado e quantos itens excedem os códigos únicos. São calculados do próprio conjunto retornado, inclusive quando a cobertura é `unverified`.
+- `missingCount`, `missingCodes` e `missingMunicipalities`: municípios da referência ausentes no conjunto retornado. Em malha e população, código, nome e UF vêm do cadastro de referência, e nome ou UF podem ser nulos quando a linha do cadastro tem código válido mas não traz nome ou UF: a linha continua no universo de referência, nunca é descartada em silêncio. No endpoint do próprio cadastro, a lista reúne as linhas descartadas por código ou nome inválidos, podendo trazer nome nulo ou código inválido, e `missingCount` pode ser maior que a quantidade de códigos listáveis, como no caso de duplicidade.
 - `unexpectedCount` e `unexpectedCodes`: códigos retornados que não constam no cadastro de referência.
 - `limitation`: o que a ausência significa e o que não é afirmado.
 
-Malha e população consultam o cadastro de referência em paralelo à fonte principal. Se essa consulta complementar falhar, o dado principal continua publicado e a cobertura sai como `unverified`, com contagens de referência e de ausentes nulas: cobertura não verificada nunca deve ser lida como completa. Município ausente não recebe geometria nem população estimada ou preenchida, e a causa de uma ausência na fonte oficial não é afirmada sem verificação.
+Malha e população consultam o cadastro de referência em paralelo à fonte principal, com os dois corpos de resposta consumidos em paralelo, de modo que lentidão da consulta complementar não derruba o dado principal: no máximo atrasa a resposta até o timeout complementar de 8 segundos. Se essa consulta complementar falhar, inclusive quando o cadastro de referência traz código inválido ou duplicado, o que tornaria o universo de referência menor ou ambíguo em silêncio, o dado principal continua publicado e a cobertura sai como `unverified`, com contagens de referência, de ausentes e de inesperados nulas, nunca lista vazia: cobertura não verificada nunca deve ser lida como completa. Município ausente não recebe geometria nem população estimada ou preenchida; em população, conta como ausente também o município presente na tabela sem valor publicado, sem população publicada neste endpoint. A causa de uma ausência na fonte oficial não é afirmada sem verificação.
 
 Divergência conhecida, revalidada contra as fontes oficiais em 27/12/2026: o cadastro tem 5.571 municípios, a malha tem 5.570 feições e a população do Censo 2022 tem 5.570 registros. O único divergente é 5101837, Boa Esperança do Norte (MT), presente no cadastro e ausente na malha e na população, ou seja, cobertura parcial de 5.570 de 5.571 nesses dois conjuntos. A causa oficial da ausência não foi verificada. Como a divulgação é calculada a cada coleta, uma correção na fonte aparece nos metadados sem mudança de código.
 

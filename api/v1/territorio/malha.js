@@ -12,22 +12,42 @@ async function fetchReferenceMunicipalities() {
 
   const reference = new Map();
   for (const city of rows) {
-    const code = String(city.id);
-    if (!/^\d{7}$/.test(code) || !city.nome) continue;
+    const code = String(city?.id ?? "");
+    // Código inválido ou duplicado tornaria o universo de referência menor
+    // ou ambíguo em silêncio: a referência inteira é tratada como não
+    // verificável em vez de medir cobertura sobre um universo reduzido.
+    if (!/^\d{7}$/.test(code)) throw new Error("Cadastro de referência com código inválido.");
+    if (reference.has(code)) throw new Error("Cadastro de referência com código duplicado.");
     const uf = city.microrregiao?.mesorregiao?.UF
       || city["regiao-imediata"]?.["regiao-intermediaria"]?.UF;
-    reference.set(code, { code, name: city.nome, state: uf?.sigla || null });
+    // Código válido sem nome continua no universo de referência, com nome
+    // nulo: descartá-lo poderia declarar complete faltando um município.
+    const name = typeof city.nome === "string" && city.nome.trim() ? city.nome.trim() : null;
+    reference.set(code, { code, name, state: uf?.sigla || null });
   }
   if (reference.size < 5000) throw new Error("Cadastro de referência incompleto.");
   return reference;
 }
 
 function buildCoverage(returnedCodes, referenceResult, limitation) {
+  // returnedCount conta itens retornados, inclusive duplicados; ausência e
+  // inesperado são calculados por conjunto de códigos, e a duplicidade é
+  // divulgada à parte, inclusive quando a referência não pôde ser verificada.
+  const returnedCounts = new Map();
+  for (const code of returnedCodes) {
+    returnedCounts.set(code, (returnedCounts.get(code) || 0) + 1);
+  }
+  const duplicateCodes = [...returnedCounts.entries()]
+    .filter(([, count]) => count > 1)
+    .map(([code]) => code)
+    .sort();
   const base = {
     referenceUniverse: "cadastro de municípios da API de Localidades do IBGE",
     referenceSource: "IBGE — API de Localidades",
     referenceSourceUrl: REFERENCE_SOURCE,
-    returnedCount: returnedCodes.length
+    returnedCount: returnedCodes.length,
+    duplicateCount: returnedCodes.length - returnedCounts.size,
+    duplicateCodes
   };
   if (referenceResult.status !== "fulfilled") {
     return {
@@ -62,6 +82,20 @@ function buildCoverage(returnedCodes, referenceResult, limitation) {
   };
 }
 
+// Fonte principal encapsulada, incluindo o consumo do corpo: a promessa
+// entra no allSettled junto da referência complementar, então os dois corpos
+// são consumidos em paralelo e lentidão da referência não deixa o corpo
+// principal parado consumindo o próprio timeout.
+async function fetchMeshPayload() {
+  const upstream = await fetch(SOURCE, { signal: AbortSignal.timeout(15000) });
+  if (!upstream.ok) throw new Error("IBGE respondeu HTTP " + upstream.status);
+  const payload = await upstream.json();
+  if (payload?.type !== "FeatureCollection" || !Array.isArray(payload.features)) {
+    throw new Error("Formato GeoJSON inesperado.");
+  }
+  return payload;
+}
+
 module.exports = async function handler(req, res) {
   if (req.method !== "GET") {
     res.setHeader("Allow", "GET");
@@ -70,29 +104,46 @@ module.exports = async function handler(req, res) {
   }
 
   try {
-    const [upstreamResult, referenceResult] = await Promise.allSettled([
-      fetch(SOURCE, { signal: AbortSignal.timeout(15000) }),
+    const [payloadResult, referenceResult] = await Promise.allSettled([
+      fetchMeshPayload(),
       fetchReferenceMunicipalities()
     ]);
-    if (upstreamResult.status !== "fulfilled") throw upstreamResult.reason;
-    const upstream = upstreamResult.value;
-    if (!upstream.ok) throw new Error("IBGE respondeu HTTP " + upstream.status);
-    const payload = await upstream.json();
-    if (payload?.type !== "FeatureCollection" || !Array.isArray(payload.features)) {
-      throw new Error("Formato GeoJSON inesperado.");
-    }
+    if (payloadResult.status !== "fulfilled") throw payloadResult.reason;
+    const payload = payloadResult.value;
 
     const features = payload.features.map(feature => {
       const props = feature.properties || {};
-      const raw = props.codarea ?? props.CD_MUN ?? props.CD_MUNICIPIO ?? feature.id ?? "";
-      const code = String(raw).replace(/\D/g, "");
-      if (!/^\d{7}$/.test(code)) return null;
+      // Tenta os campos alternativos quando o primeiro existe mas não
+      // valida, em vez de descartar a feição de imediato.
+      let code = "";
+      for (const raw of [props.codarea, props.CD_MUN, props.CD_MUNICIPIO, feature.id]) {
+        if (raw === null || raw === undefined || raw === "") continue;
+        const candidate = String(raw).replace(/\D/g, "");
+        if (/^\d{7}$/.test(candidate)) { code = candidate; break; }
+      }
+      if (!code) return null;
       return { ...feature, properties: { ...props, veritas_code: code } };
     }).filter(Boolean);
 
     if (features.length < 5000) throw new Error("Cobertura municipal incompleta: " + features.length + " feições válidas.");
 
-    res.setHeader("Cache-Control", "public, s-maxage=86400, stale-while-revalidate=604800");
+    const coverage = buildCoverage(
+      features.map(feature => feature.properties.veritas_code),
+      referenceResult,
+      "Cobertura medida contra o cadastro de municípios da API de Localidades "
+      + "do IBGE no momento da coleta. Município do cadastro ausente na malha "
+      + "não tem geometria publicada neste endpoint, e nenhuma geometria é "
+      + "estimada ou preenchida. A causa de uma ausência na fonte oficial "
+      + "não é afirmada aqui. O status mede ausência em relação ao cadastro: "
+      + "código retornado fora do cadastro é divulgado em unexpectedCodes e, "
+      + "sozinho, não muda o status, então complete não afirma igualdade "
+      + "exata entre os conjuntos."
+    );
+    // Cobertura não verificada por falha transitória da referência não fica
+    // em cache pelo prazo longo das respostas verificadas.
+    res.setHeader("Cache-Control", coverage.status === "unverified"
+      ? "public, s-maxage=300, stale-while-revalidate=600"
+      : "public, s-maxage=86400, stale-while-revalidate=604800");
     return res.status(200).json({
       data: { type: "FeatureCollection", features },
       metadata: {
@@ -101,15 +152,7 @@ module.exports = async function handler(req, res) {
         territorialLevel: "municípios",
         identifier: "código IBGE de sete dígitos",
         featureCount: features.length,
-        coverage: buildCoverage(
-          features.map(feature => feature.properties.veritas_code),
-          referenceResult,
-          "Cobertura medida contra o cadastro de municípios da API de Localidades "
-          + "do IBGE no momento da coleta. Município do cadastro ausente na malha "
-          + "não tem geometria publicada neste endpoint, e nenhuma geometria é "
-          + "estimada ou preenchida. A causa de uma ausência na fonte oficial "
-          + "não é afirmada aqui."
-        ),
+        coverage,
         retrievedAt: new Date().toISOString()
       }
     });

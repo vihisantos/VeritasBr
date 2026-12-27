@@ -12,22 +12,42 @@ async function fetchReferenceMunicipalities() {
 
   const reference = new Map();
   for (const city of rows) {
-    const code = String(city.id);
-    if (!/^\d{7}$/.test(code) || !city.nome) continue;
+    const code = String(city?.id ?? "");
+    // Código inválido ou duplicado tornaria o universo de referência menor
+    // ou ambíguo em silêncio: a referência inteira é tratada como não
+    // verificável em vez de medir cobertura sobre um universo reduzido.
+    if (!/^\d{7}$/.test(code)) throw new Error("Cadastro de referência com código inválido.");
+    if (reference.has(code)) throw new Error("Cadastro de referência com código duplicado.");
     const uf = city.microrregiao?.mesorregiao?.UF
       || city["regiao-imediata"]?.["regiao-intermediaria"]?.UF;
-    reference.set(code, { code, name: city.nome, state: uf?.sigla || null });
+    // Código válido sem nome continua no universo de referência, com nome
+    // nulo: descartá-lo poderia declarar complete faltando um município.
+    const name = typeof city.nome === "string" && city.nome.trim() ? city.nome.trim() : null;
+    reference.set(code, { code, name, state: uf?.sigla || null });
   }
   if (reference.size < 5000) throw new Error("Cadastro de referência incompleto.");
   return reference;
 }
 
 function buildCoverage(returnedCodes, referenceResult, limitation) {
+  // returnedCount conta itens retornados, inclusive duplicados; ausência e
+  // inesperado são calculados por conjunto de códigos, e a duplicidade é
+  // divulgada à parte, inclusive quando a referência não pôde ser verificada.
+  const returnedCounts = new Map();
+  for (const code of returnedCodes) {
+    returnedCounts.set(code, (returnedCounts.get(code) || 0) + 1);
+  }
+  const duplicateCodes = [...returnedCounts.entries()]
+    .filter(([, count]) => count > 1)
+    .map(([code]) => code)
+    .sort();
   const base = {
     referenceUniverse: "cadastro de municípios da API de Localidades do IBGE",
     referenceSource: "IBGE — API de Localidades",
     referenceSourceUrl: REFERENCE_SOURCE,
-    returnedCount: returnedCodes.length
+    returnedCount: returnedCodes.length,
+    duplicateCount: returnedCodes.length - returnedCounts.size,
+    duplicateCodes
   };
   if (referenceResult.status !== "fulfilled") {
     return {
@@ -69,6 +89,18 @@ function parseValue(raw) {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
+// Fonte principal encapsulada, incluindo o consumo do corpo: a promessa
+// entra no allSettled junto da referência complementar, então os dois corpos
+// são consumidos em paralelo e lentidão da referência não deixa o corpo
+// principal parado consumindo o próprio timeout.
+async function fetchPopulationRows() {
+  const upstream = await fetch(SOURCE, { signal: AbortSignal.timeout(15000) });
+  if (!upstream.ok) throw new Error("SIDRA respondeu HTTP " + upstream.status);
+  const rows = await upstream.json();
+  if (!Array.isArray(rows) || rows.length < 2) throw new Error("Resposta SIDRA vazia ou inválida.");
+  return rows;
+}
+
 module.exports = async function handler(req, res) {
   if (req.method !== "GET") {
     res.setHeader("Allow", "GET");
@@ -82,15 +114,12 @@ module.exports = async function handler(req, res) {
   }
 
   try {
-    const [upstreamResult, referenceResult] = await Promise.allSettled([
-      fetch(SOURCE, { signal: AbortSignal.timeout(15000) }),
+    const [rowsResult, referenceResult] = await Promise.allSettled([
+      fetchPopulationRows(),
       fetchReferenceMunicipalities()
     ]);
-    if (upstreamResult.status !== "fulfilled") throw upstreamResult.reason;
-    const upstream = upstreamResult.value;
-    if (!upstream.ok) throw new Error("SIDRA respondeu HTTP " + upstream.status);
-    const rows = await upstream.json();
-    if (!Array.isArray(rows) || rows.length < 2) throw new Error("Resposta SIDRA vazia ou inválida.");
+    if (rowsResult.status !== "fulfilled") throw rowsResult.reason;
+    const rows = rowsResult.value;
 
     const records = rows.slice(1).map(row => ({
       municipalityCode: String(row.D1C || "").replace(/\D/g, ""),
@@ -99,7 +128,24 @@ module.exports = async function handler(req, res) {
 
     if (records.length < 5000) throw new Error("Cobertura de população municipal incompleta: " + records.length + " registros válidos.");
 
-    res.setHeader("Cache-Control", "public, s-maxage=86400, stale-while-revalidate=604800");
+    const coverage = buildCoverage(
+      records.map(record => record.municipalityCode),
+      referenceResult,
+      "Cobertura medida contra o cadastro de municípios da API de Localidades "
+      + "do IBGE no momento da coleta. Município do cadastro sem população "
+      + "do Censo 2022 publicada neste endpoint, esteja ele ausente na tabela "
+      + "ou presente sem valor publicado, não recebe valor estimado ou "
+      + "preenchido. A causa de uma ausência na fonte oficial não é afirmada "
+      + "aqui. O status mede ausência em relação ao cadastro: código "
+      + "retornado fora do cadastro é divulgado em unexpectedCodes e, "
+      + "sozinho, não muda o status, então complete não afirma igualdade "
+      + "exata entre os conjuntos."
+    );
+    // Cobertura não verificada por falha transitória da referência não fica
+    // em cache pelo prazo longo das respostas verificadas.
+    res.setHeader("Cache-Control", coverage.status === "unverified"
+      ? "public, s-maxage=300, stale-while-revalidate=600"
+      : "public, s-maxage=86400, stale-while-revalidate=604800");
     return res.status(200).json({
       data: records,
       metadata: {
@@ -113,15 +159,7 @@ module.exports = async function handler(req, res) {
         identifier: "código IBGE de sete dígitos",
         unit: "habitantes",
         recordCount: records.length,
-        coverage: buildCoverage(
-          records.map(record => record.municipalityCode),
-          referenceResult,
-          "Cobertura medida contra o cadastro de municípios da API de Localidades "
-          + "do IBGE no momento da coleta. Município do cadastro ausente nesta "
-          + "tabela não tem população do Censo 2022 publicada neste endpoint, e "
-          + "nenhum valor é estimado ou preenchido. A causa de uma ausência na "
-          + "fonte oficial não é afirmada aqui."
-        ),
+        coverage,
         retrievedAt: new Date().toISOString()
       }
     });

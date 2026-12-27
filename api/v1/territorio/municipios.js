@@ -37,14 +37,29 @@ module.exports = async function handler(req, res) {
         return { code: String(city.id), name: city.nome || null, state: uf?.sigla || null };
       })
       .filter(city => !/^\d{7}$/.test(city.code) || !city.name);
+    // Duplicidade também rebaixa a cobertura: com um código repetido, o
+    // total de códigos únicos retornados fica abaixo do total de linhas da
+    // resposta, mesmo sem linha descartada, e o município eventualmente
+    // ausente não pode ser identificado a partir da própria resposta.
+    const returnedCounts = new Map();
+    for (const city of municipalities) {
+      returnedCounts.set(city.code, (returnedCounts.get(city.code) || 0) + 1);
+    }
+    const duplicateCodes = [...returnedCounts.entries()]
+      .filter(([, count]) => count > 1)
+      .map(([code]) => code)
+      .sort();
+    const missingCount = rows.length - returnedCounts.size;
     const coverage = {
-      status: municipalities.length < rows.length ? "partial" : "complete",
+      status: missingCount > 0 ? "partial" : "complete",
       referenceUniverse: "cadastro de municípios da API de Localidades do IBGE (resposta da fonte)",
       referenceSource: "IBGE — API de Localidades",
       referenceSourceUrl: SOURCE,
       returnedCount: municipalities.length,
+      duplicateCount: municipalities.length - returnedCounts.size,
+      duplicateCodes,
       referenceCount: rows.length,
-      missingCount: rows.length - municipalities.length,
+      missingCount,
       missingCodes: missingMunicipalities
         .map(city => city.code)
         .filter(code => /^\d{7}$/.test(code)),
@@ -58,7 +73,11 @@ module.exports = async function handler(req, res) {
         + "cadastro não garante geometria nem população nos conjuntos "
         + "complementares: a cobertura de cada um é divulgada em "
         + "metadata.coverage dos endpoints de malha e de população, e nenhum "
-        + "valor ausente é estimado ou preenchido."
+        + "valor ausente é estimado ou preenchido. Código duplicado na "
+        + "resposta da fonte é divulgado em duplicateCodes e rebaixa a "
+        + "cobertura para partial, porque os códigos únicos retornados ficam "
+        + "abaixo do total de linhas, sem que o município eventualmente "
+        + "ausente possa ser identificado a partir da resposta."
     };
 
     res.setHeader("Cache-Control", "public, s-maxage=86400, stale-while-revalidate=604800");
