@@ -5,7 +5,7 @@ A homepage passa a priorizar a exploração territorial, com mapa interativo Map
 
 ## Fontes
 - Malha municipal: API de Malhas do IBGE, nível país com recorte intrarregional de município, qualidade mínima, TopoJSON compacto (`formato=application/json`).
-  - https://servicodados.ibge.gov.br/api/v3/malhas/paises/BR?intrarregiao=municipio&qualidade=minima&formato=application/vnd.geo+json
+  - https://servicodados.ibge.gov.br/api/v3/malhas/paises/BR?intrarregiao=municipio&qualidade=minima&formato=application/json
 - Cadastro de municípios: API de Localidades do IBGE.
   - https://servicodados.ibge.gov.br/api/v1/localidades/municipios
 
