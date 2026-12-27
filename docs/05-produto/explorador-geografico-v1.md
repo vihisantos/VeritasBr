@@ -4,13 +4,13 @@
 A homepage passa a priorizar a exploração territorial, com mapa interativo MapLibre GL, busca por município e página individual por código IBGE.
 
 ## Fontes
-- Malha municipal: API de Malhas do IBGE, nível país com recorte intrarregional de município, qualidade mínima, GeoJSON.
+- Malha municipal: API de Malhas do IBGE, nível país com recorte intrarregional de município, qualidade mínima, TopoJSON compacto (`formato=application/json`).
   - https://servicodados.ibge.gov.br/api/v3/malhas/paises/BR?intrarregiao=municipio&qualidade=minima&formato=application/vnd.geo+json
 - Cadastro de municípios: API de Localidades do IBGE.
   - https://servicodados.ibge.gov.br/api/v1/localidades/municipios
 
 ## Como a visualização funciona
-- A geometria municipal é carregada em GeoJSON a partir do serviço do IBGE.
+- A geometria municipal é carregada em TopoJSON compacto, convertido no navegador para GeoJSON a partir do serviço do IBGE.
 - O cadastro de localidades é associado pelo código oficial de sete dígitos; o nome não é usado como chave.
 - O mapa usa extrusão 3D apenas como recurso de visualização. A altura não representa altitude, população, orçamento ou qualquer indicador.
 - A busca e a página de perfil consultam o cadastro oficial do IBGE.
