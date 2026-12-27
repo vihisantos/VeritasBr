@@ -17,7 +17,17 @@
 
   const map = new maplibregl.Map({
     container: "map",
-    style: "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json",
+    style: {
+      version: 8,
+      sources: {},
+      layers: [
+        {
+          id: "background",
+          type: "background",
+          paint: { "background-color": "#071722" }
+        }
+      ]
+    },
     center: [-52, -14],
     zoom: 3.1,
     pitch: 42,
@@ -190,7 +200,7 @@
   map.on("error", event => {
     console.error("Erro do MapLibre:", event.error || event);
     if (status.textContent === "Preparando mapa…") {
-      setStatus("Carregando mapa base · aguarde a conexão");
+      setStatus("Inicializando visualização territorial…");
     }
   });
 
