@@ -14,6 +14,52 @@
 
   label.textContent = "Código IBGE: " + code;
 
+  // coverage-helpers:start
+  // Contagem só vale como inteiro de verdade, sem coerção: null, "", true,
+  // negativo ou fracionário são valor ausente ou inválido, nunca zero.
+  function isCount(value) {
+    return typeof value === "number" && Number.isInteger(value) && value >= 0;
+  }
+
+  // Valor de população só vale como inteiro não negativo de verdade:
+  // "", false, NaN ou texto caem no caminho de ausência, nunca viram
+  // "0 habitantes" nem "NaN habitantes".
+  function isValidPopulationValue(value) {
+    return isCount(value);
+  }
+
+  function populationAbsence(coverage, municipalityCode) {
+    // Ausência nomeada só com cobertura parcial declarada: status complete
+    // ou unverified, mesmo com o código em missingCodes, fica no genérico.
+    if (!coverage || coverage.status !== "partial") return null;
+    const missingCodes = Array.isArray(coverage.missingCodes) ? coverage.missingCodes : null;
+    if (!missingCodes || !missingCodes.some(item => String(item) === String(municipalityCode))) {
+      return null;
+    }
+    // Municípios cobertos são referenceCount menos missingCount, nunca
+    // returnedCount, que pelo contrato inclui duplicados e inesperados.
+    // Contagem inválida ou divergente suprime só o detalhe numérico.
+    const reference = isCount(coverage.referenceCount) && coverage.referenceCount > 0
+      ? coverage.referenceCount
+      : null;
+    const missing = coverage.missingCount;
+    let counts = "";
+    if (reference !== null && isCount(missing) && missing >= 1 && missing <= reference) {
+      const covered = reference - missing;
+      const returned = coverage.returnedCount;
+      if (returned === undefined || (isCount(returned) && returned >= covered)) {
+        counts = " (" + covered.toLocaleString("pt-BR") + " de " + reference.toLocaleString("pt-BR") + " municípios retornados)";
+      }
+    }
+    return {
+      title: "Sem valor de população na fonte consultada",
+      text: "Este município consta no cadastro oficial de referência, mas não há valor de população do Censo 2022 para ele no conjunto consultado. "
+        + "A cobertura da consulta é parcial" + counts + ", conforme os metadados da resposta da fonte IBGE/SIDRA, tabela 4709, variável 93, "
+        + "e nenhum valor foi estimado ou preenchido. A causa da ausência não foi verificada."
+    };
+  }
+  // coverage-helpers:end
+
   function getJson(url) {
     return fetch(url).then(response => {
       if (!response.ok) throw new Error("HTTP " + response.status + " em " + url);
@@ -49,13 +95,16 @@
     }
 
     const record = (populationResult.value.data || []).find(item => item.municipalityCode === code);
-    if (!record) {
-      populationCard.querySelector("h2").textContent = "Dado indisponível";
-      populationCard.querySelector("p").textContent = "Não foi localizado um valor válido para este município no conjunto consultado.";
+    if (!record || !isValidPopulationValue(record.value)) {
+      const absence = populationAbsence(populationResult.value.metadata?.coverage, code);
+      populationCard.querySelector("h2").textContent = absence ? absence.title : "Dado indisponível";
+      populationCard.querySelector("p").textContent = absence
+        ? absence.text
+        : "Não foi localizado um valor válido para este município no conjunto consultado.";
       return;
     }
 
-    populationCard.querySelector("h2").textContent = Number(record.value).toLocaleString("pt-BR") + " habitantes";
+    populationCard.querySelector("h2").textContent = record.value.toLocaleString("pt-BR") + " habitantes";
     populationCard.querySelector("p").textContent = "Censo Demográfico 2022 · População residente. Data de referência: 1º de agosto de 2022. Fonte: IBGE/SIDRA, tabela 4709, variável 93.";
     const source = document.createElement("a");
     source.href = "https://sidra.ibge.gov.br/tabela/4709";

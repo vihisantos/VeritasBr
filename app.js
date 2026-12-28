@@ -49,6 +49,98 @@
     if (status) status.textContent = message;
   }
 
+  // coverage-helpers:start
+  function coverageFrom(response) {
+    const coverage = response?.metadata?.coverage;
+    return coverage && typeof coverage === "object" ? coverage : null;
+  }
+
+  // Contagem só vale como inteiro de verdade, sem coerção: null, "", true,
+  // negativo ou fracionário são valor ausente ou inválido, nunca zero.
+  function isCount(value) {
+    return typeof value === "number" && Number.isInteger(value) && value >= 0;
+  }
+
+  function coverageReferenceCount(coverage) {
+    const reference = coverage?.referenceCount;
+    return isCount(reference) && reference > 0 ? reference : null;
+  }
+
+  // Estado honesto da cobertura. Status ausente, desconhecido ou
+  // "unverified" nunca vira completa. Se as contagens contradizem o status
+  // (complete com ausentes, partial sem nenhum ausente), o estado cai para
+  // não verificada em vez de afirmar o que os números desmentem.
+  function coverageState(coverage) {
+    if (!coverage || (coverage.status !== "complete" && coverage.status !== "partial")) {
+      return "unverified";
+    }
+    const reference = coverageReferenceCount(coverage);
+    const missing = coverage.missingCount;
+    const returned = coverage.returnedCount;
+    if (coverage.status === "complete") {
+      if (isCount(missing) && missing > 0) return "unverified";
+      if (reference !== null && isCount(returned) && returned < reference) return "unverified";
+      return "complete";
+    }
+    if (isCount(missing) && missing === 0) return "unverified";
+    return "partial";
+  }
+
+  // Municípios cobertos são referenceCount menos missingCount, nunca
+  // returnedCount, que pelo contrato inclui duplicados e inesperados.
+  // Qualquer contagem inválida ou divergente suprime o detalhe numérico,
+  // mantendo só o estado da cobertura.
+  function coverageCounts(coverage) {
+    const reference = coverageReferenceCount(coverage);
+    const missing = coverage?.missingCount;
+    if (reference === null || !isCount(missing) || missing > reference) return null;
+    if (coverage.status === "partial" && missing === 0) return null;
+    if (coverage.status === "complete" && missing !== 0) return null;
+    const covered = reference - missing;
+    const returned = coverage.returnedCount;
+    if (returned !== undefined && (!isCount(returned) || returned < covered)) return null;
+    return { covered, reference };
+  }
+
+  function coverageLabel(state) {
+    if (state === "partial") return "cobertura parcial";
+    if (state === "complete") return "cobertura completa";
+    return "cobertura não verificada";
+  }
+
+  function meshCountText(featureCount, coverage) {
+    const rendered = isCount(featureCount) ? featureCount : null;
+    let state = coverageState(coverage);
+    const reference = coverageReferenceCount(coverage);
+    // Menos feições renderizadas que o cadastro, com status complete, é
+    // divergência: não se afirma cobertura completa.
+    if (state === "complete" && rendered !== null && reference !== null && rendered < reference) {
+      state = "unverified";
+    }
+    const counts = state === "unverified" ? null : coverageCounts(coverage);
+    if (counts && (rendered === null || rendered >= counts.covered)) {
+      return counts.covered.toLocaleString("pt-BR") + " de " + counts.reference.toLocaleString("pt-BR")
+        + " feições territoriais · " + coverageLabel(state);
+    }
+    const base = rendered === null
+      ? "feições territoriais"
+      : rendered.toLocaleString("pt-BR") + " feições territoriais";
+    return base + " · " + coverageLabel(state);
+  }
+
+  function populationStatusText(coverage) {
+    const state = coverageState(coverage);
+    if (state === "unverified") {
+      return "Dados do Censo 2022 carregados · cobertura não verificada · fonte IBGE/SIDRA";
+    }
+    const counts = coverageCounts(coverage);
+    const detail = counts
+      ? ": " + counts.covered.toLocaleString("pt-BR") + " de " + counts.reference.toLocaleString("pt-BR") + " municípios"
+      : "";
+    return "Dados do Censo 2022 carregados · " + coverageLabel(state) + detail + " · fonte IBGE/SIDRA";
+  }
+  // coverage-helpers:end
+
   async function getJson(url) {
     const response = await fetch(url, { headers: { Accept: "application/json" } });
     if (!response.ok) throw new Error("HTTP " + response.status + " em " + url);
@@ -129,7 +221,9 @@
     }
 
     if (populationResult.status === "fulfilled") {
-      for (const row of populationResult.value.data || []) populationByCode.set(row.municipalityCode, row.value);
+      for (const row of populationResult.value.data || []) {
+        if (isCount(row.value)) populationByCode.set(row.municipalityCode, row.value);
+      }
     } else {
       console.warn("População SIDRA indisponível:", populationResult.reason);
     }
@@ -137,7 +231,7 @@
     populationLoaded = true;
     if (hoveredCode) renderTooltip(hoveredCode);
     if (populationResult.status === "fulfilled") {
-      setStatus("Dados do Censo 2022 carregados · fonte IBGE/SIDRA");
+      setStatus(populationStatusText(coverageFrom(populationResult.value)));
     } else {
       setStatus("Mapa disponível · população temporariamente indisponível");
     }
@@ -169,7 +263,7 @@
         filter: ["==", ["get", "veritas_code"], ""]
       });
 
-      count.textContent = geojson.features.length.toLocaleString("pt-BR") + " feições territoriais";
+      if (count) count.textContent = meshCountText(geojson.features.length, coverageFrom(response));
       map.resize();
       const brazilBounds = [[-74.2, -34.2], [-34.5, 5.4]];
       const fitBrazil = duration => map.fitBounds(brazilBounds, { padding: { top: 45, bottom: 45, left: 35, right: 35 }, duration });
