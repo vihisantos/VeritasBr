@@ -14,6 +14,26 @@
 
   label.textContent = "Código IBGE: " + code;
 
+  // coverage-helpers:start
+  function populationAbsence(coverage, municipalityCode) {
+    const missingCodes = Array.isArray(coverage?.missingCodes) ? coverage.missingCodes : null;
+    if (!missingCodes || !missingCodes.some(item => String(item) === String(municipalityCode))) {
+      return null;
+    }
+    const returned = Number(coverage.returnedCount);
+    const reference = Number(coverage.referenceCount);
+    const counts = Number.isFinite(returned) && Number.isFinite(reference) && reference > 0
+      ? " (" + returned.toLocaleString("pt-BR") + " de " + reference.toLocaleString("pt-BR") + " municípios retornados)"
+      : "";
+    return {
+      title: "Sem valor de população na fonte consultada",
+      text: "Este município consta no cadastro oficial de referência, mas não há valor de população do Censo 2022 para ele no conjunto consultado. "
+        + "A cobertura da consulta é parcial" + counts + ", conforme os metadados da resposta da fonte IBGE/SIDRA, "
+        + "e nenhum valor foi estimado ou preenchido. A causa da ausência não foi verificada."
+    };
+  }
+  // coverage-helpers:end
+
   function getJson(url) {
     return fetch(url).then(response => {
       if (!response.ok) throw new Error("HTTP " + response.status + " em " + url);
@@ -49,9 +69,12 @@
     }
 
     const record = (populationResult.value.data || []).find(item => item.municipalityCode === code);
-    if (!record) {
-      populationCard.querySelector("h2").textContent = "Dado indisponível";
-      populationCard.querySelector("p").textContent = "Não foi localizado um valor válido para este município no conjunto consultado.";
+    if (!record || record.value === null || record.value === undefined) {
+      const absence = populationAbsence(populationResult.value.metadata?.coverage, code);
+      populationCard.querySelector("h2").textContent = absence ? absence.title : "Dado indisponível";
+      populationCard.querySelector("p").textContent = absence
+        ? absence.text
+        : "Não foi localizado um valor válido para este município no conjunto consultado.";
       return;
     }
 

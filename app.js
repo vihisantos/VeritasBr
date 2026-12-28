@@ -49,6 +49,44 @@
     if (status) status.textContent = message;
   }
 
+  // coverage-helpers:start
+  function coverageFrom(response) {
+    const coverage = response?.metadata?.coverage;
+    return coverage && typeof coverage === "object" ? coverage : null;
+  }
+
+  function coverageReferenceCount(coverage) {
+    const reference = Number(coverage?.referenceCount);
+    return Number.isFinite(reference) && reference > 0 ? reference : null;
+  }
+
+  function meshCountText(featureCount, coverage) {
+    const features = Number(featureCount);
+    const rendered = Number.isFinite(features) ? features.toLocaleString("pt-BR") : "0";
+    if (!coverage || (coverage.status !== "complete" && coverage.status !== "partial")) {
+      return rendered + " feições territoriais · cobertura não verificada";
+    }
+    const reference = coverageReferenceCount(coverage);
+    const base = reference === null
+      ? rendered + " feições territoriais"
+      : rendered + " de " + reference.toLocaleString("pt-BR") + " feições territoriais";
+    return base + (coverage.status === "partial" ? " · cobertura parcial" : " · cobertura completa");
+  }
+
+  function populationStatusText(coverage) {
+    if (!coverage || (coverage.status !== "complete" && coverage.status !== "partial")) {
+      return "Dados do Censo 2022 carregados · cobertura não verificada · fonte IBGE/SIDRA";
+    }
+    const returned = Number(coverage.returnedCount);
+    const reference = coverageReferenceCount(coverage);
+    const detail = Number.isFinite(returned) && reference !== null
+      ? ": " + returned.toLocaleString("pt-BR") + " de " + reference.toLocaleString("pt-BR") + " municípios"
+      : "";
+    const state = coverage.status === "partial" ? "parcial" : "completa";
+    return "Dados do Censo 2022 carregados · cobertura " + state + detail + " · fonte IBGE/SIDRA";
+  }
+  // coverage-helpers:end
+
   async function getJson(url) {
     const response = await fetch(url, { headers: { Accept: "application/json" } });
     if (!response.ok) throw new Error("HTTP " + response.status + " em " + url);
@@ -137,7 +175,7 @@
     populationLoaded = true;
     if (hoveredCode) renderTooltip(hoveredCode);
     if (populationResult.status === "fulfilled") {
-      setStatus("Dados do Censo 2022 carregados · fonte IBGE/SIDRA");
+      setStatus(populationStatusText(coverageFrom(populationResult.value)));
     } else {
       setStatus("Mapa disponível · população temporariamente indisponível");
     }
@@ -169,7 +207,7 @@
         filter: ["==", ["get", "veritas_code"], ""]
       });
 
-      count.textContent = geojson.features.length.toLocaleString("pt-BR") + " feições territoriais";
+      if (count) count.textContent = meshCountText(geojson.features.length, coverageFrom(response));
       map.resize();
       const brazilBounds = [[-74.2, -34.2], [-34.5, 5.4]];
       const fitBrazil = duration => map.fitBounds(brazilBounds, { padding: { top: 45, bottom: 45, left: 35, right: 35 }, duration });
