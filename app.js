@@ -13,10 +13,15 @@
   let hoveredCode = null;
   let lastTouchCode = null;
   let populationLoaded = false;
+  let populationCoverage = null;
+  const heroFeatureCount = document.getElementById("hero-feature-count");
+  const heroFeatureLabel = document.getElementById("hero-feature-label");
 
   document.getElementById("year").textContent = new Date().getFullYear();
 
   if (typeof maplibregl === "undefined") {
+    if (heroFeatureCount) heroFeatureCount.textContent = "sem dado";
+    if (heroFeatureLabel) heroFeatureLabel.textContent = "FEIÇÕES TERRITORIAIS NA MALHA DO IBGE · COBERTURA NÃO VERIFICADA";
     setStatus("Mapa indisponível neste navegador");
     const message = document.createElement("p");
     message.className = "map-error";
@@ -128,6 +133,47 @@
     return base + " · " + coverageLabel(state);
   }
 
+  // Estatística do hero sem número duro no HTML: o valor vem da resposta
+  // da malha. Com contagens válidas, mostra cobertas de referência e nomeia
+  // o estado da cobertura; sem elas, mostra só as feições renderizadas com
+  // o estado honesto, e sem feição nenhuma mostra ausência de contagem,
+  // sem inventar número.
+  function heroFeatureStat(featureCount, coverage) {
+    const rendered = isCount(featureCount) ? featureCount : null;
+    let state = coverageState(coverage);
+    const reference = coverageReferenceCount(coverage);
+    if (state === "complete" && rendered !== null && reference !== null && rendered < reference) {
+      state = "unverified";
+    }
+    const counts = state === "unverified" ? null : coverageCounts(coverage);
+    const label = coverageLabel(state).toUpperCase();
+    if (counts && (rendered === null || rendered >= counts.covered)) {
+      return {
+        value: counts.covered.toLocaleString("pt-BR"),
+        label: "DE " + counts.reference.toLocaleString("pt-BR")
+          + " FEIÇÕES TERRITORIAIS NA MALHA DO IBGE · " + label
+      };
+    }
+    if (rendered !== null) {
+      return {
+        value: rendered.toLocaleString("pt-BR"),
+        label: "FEIÇÕES TERRITORIAIS NA MALHA DO IBGE · " + label
+      };
+    }
+    return { value: "sem dado", label: "FEIÇÕES TERRITORIAIS NA MALHA DO IBGE · " + label };
+  }
+
+  // Tooltip de município sem população: só nomeia cobertura parcial quando
+  // o estado validado da consulta é parcial, sem afirmar que a parcialidade
+  // é a causa da ausência deste município. Partial contradito pelas
+  // contagens já cai para não verificada em coverageState.
+  function missingPopulationText(coverage) {
+    if (coverageState(coverage) === "partial") {
+      return "População não disponível nesta consulta, cuja cobertura é parcial.";
+    }
+    return "População não disponível nesta consulta.";
+  }
+
   function populationStatusText(coverage) {
     const state = coverageState(coverage);
     if (state === "unverified") {
@@ -140,6 +186,12 @@
     return "Dados do Censo 2022 carregados · " + coverageLabel(state) + detail + " · fonte IBGE/SIDRA";
   }
   // coverage-helpers:end
+
+  function updateHeroFeatureStat(featureCount, coverage) {
+    const stat = heroFeatureStat(featureCount, coverage);
+    if (heroFeatureCount) heroFeatureCount.textContent = stat.value;
+    if (heroFeatureLabel) heroFeatureLabel.textContent = stat.label;
+  }
 
   async function getJson(url) {
     const response = await fetch(url, { headers: { Accept: "application/json" } });
@@ -167,7 +219,7 @@
     if (population === undefined && !populationLoaded) {
       residents.textContent = "Carregando população do Censo 2022…";
     } else if (population === undefined || population === null) {
-      residents.textContent = "População não disponível nesta consulta.";
+      residents.textContent = missingPopulationText(populationCoverage);
     } else {
       residents.textContent = Number(population).toLocaleString("pt-BR") + " habitantes";
     }
@@ -221,6 +273,7 @@
     }
 
     if (populationResult.status === "fulfilled") {
+      populationCoverage = coverageFrom(populationResult.value);
       for (const row of populationResult.value.data || []) {
         if (isCount(row.value)) populationByCode.set(row.municipalityCode, row.value);
       }
@@ -264,6 +317,7 @@
       });
 
       if (count) count.textContent = meshCountText(geojson.features.length, coverageFrom(response));
+      updateHeroFeatureStat(geojson.features.length, coverageFrom(response));
       map.resize();
       const brazilBounds = [[-74.2, -34.2], [-34.5, 5.4]];
       const fitBrazil = duration => map.fitBounds(brazilBounds, { padding: { top: 45, bottom: 45, left: 35, right: 35 }, duration });
@@ -331,6 +385,7 @@
       loadSupplementaryData();
     } catch (error) {
       console.error("Falha ao carregar o mapa:", error);
+      updateHeroFeatureStat(null, null);
       setStatus("Não foi possível carregar a malha municipal");
       const message = document.createElement("p");
       message.className = "map-error";

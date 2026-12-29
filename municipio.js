@@ -32,6 +32,10 @@
     // Ausência nomeada só com cobertura parcial declarada: status complete
     // ou unverified, mesmo com o código em missingCodes, fica no genérico.
     if (!coverage || coverage.status !== "partial") return null;
+    // Partial contradito por missingCount igual a zero não afirma parcial,
+    // mesmo com o código em missingCodes: cai no card genérico, igual ao
+    // estado não verificado das outras superfícies.
+    if (isCount(coverage.missingCount) && coverage.missingCount === 0) return null;
     const missingCodes = Array.isArray(coverage.missingCodes) ? coverage.missingCodes : null;
     if (!missingCodes || !missingCodes.some(item => String(item) === String(municipalityCode))) {
       return null;
@@ -55,10 +59,22 @@
       title: "Sem valor de população na fonte consultada",
       text: "Este município consta no cadastro oficial de referência, mas não há valor de população do Censo 2022 para ele no conjunto consultado. "
         + "A cobertura da consulta é parcial" + counts + ", conforme os metadados da resposta da fonte IBGE/SIDRA, tabela 4709, variável 93, "
-        + "e nenhum valor foi estimado ou preenchido. A causa da ausência não foi verificada."
+        + "e nenhum valor foi estimado ou preenchido. A causa da ausência não foi verificada.",
+      sourceUrl: "https://sidra.ibge.gov.br/tabela/4709",
+      sourceLabel: "Consultar tabela oficial ↗"
     };
   }
   // coverage-helpers:end
+
+  function appendSourceLink(url, labelText) {
+    const source = document.createElement("a");
+    source.href = url;
+    source.target = "_blank";
+    source.rel = "noreferrer";
+    source.textContent = labelText;
+    source.style.cssText = "display:inline-block;margin-top:10px;color:var(--cyan);font-size:10px;font-weight:700";
+    populationCard.append(source);
+  }
 
   function getJson(url) {
     return fetch(url).then(response => {
@@ -101,17 +117,12 @@
       populationCard.querySelector("p").textContent = absence
         ? absence.text
         : "Não foi localizado um valor válido para este município no conjunto consultado.";
+      if (absence) appendSourceLink(absence.sourceUrl, absence.sourceLabel);
       return;
     }
 
     populationCard.querySelector("h2").textContent = record.value.toLocaleString("pt-BR") + " habitantes";
     populationCard.querySelector("p").textContent = "Censo Demográfico 2022 · População residente. Data de referência: 1º de agosto de 2022. Fonte: IBGE/SIDRA, tabela 4709, variável 93.";
-    const source = document.createElement("a");
-    source.href = "https://sidra.ibge.gov.br/tabela/4709";
-    source.target = "_blank";
-    source.rel = "noreferrer";
-    source.textContent = "Consultar tabela oficial ↗";
-    source.style.cssText = "display:inline-block;margin-top:10px;color:var(--cyan);font-size:10px;font-weight:700";
-    populationCard.append(source);
+    appendSourceLink("https://sidra.ibge.gov.br/tabela/4709", "Consultar tabela oficial ↗");
   });
 })();
