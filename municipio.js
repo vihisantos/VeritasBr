@@ -117,7 +117,10 @@
       populationCard.querySelector("p").textContent = absence
         ? absence.text
         : "Não foi localizado um valor válido para este município no conjunto consultado.";
-      if (absence) appendSourceLink(absence.sourceUrl, absence.sourceLabel);
+      appendSourceLink(
+        absence ? absence.sourceUrl : "https://sidra.ibge.gov.br/tabela/4709",
+        absence ? absence.sourceLabel : "Consultar tabela oficial ↗"
+      );
       return;
     }
 

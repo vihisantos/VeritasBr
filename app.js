@@ -20,8 +20,9 @@
   document.getElementById("year").textContent = new Date().getFullYear();
 
   if (typeof maplibregl === "undefined") {
-    if (heroFeatureCount) heroFeatureCount.textContent = "sem dado";
-    if (heroFeatureLabel) heroFeatureLabel.textContent = "FEIÇÕES TERRITORIAIS NA MALHA DO IBGE · COBERTURA NÃO VERIFICADA";
+    const heroStat = heroFeatureStat(null, null);
+    if (heroFeatureCount) heroFeatureCount.textContent = heroStat.value;
+    if (heroFeatureLabel) heroFeatureLabel.textContent = heroStat.label;
     setStatus("Mapa indisponível neste navegador");
     const message = document.createElement("p");
     message.className = "map-error";
@@ -151,16 +152,16 @@
       return {
         value: counts.covered.toLocaleString("pt-BR"),
         label: "DE " + counts.reference.toLocaleString("pt-BR")
-          + " FEIÇÕES TERRITORIAIS NA MALHA DO IBGE · " + label
+          + " FEIÇÕES DO IBGE · " + label
       };
     }
     if (rendered !== null) {
       return {
         value: rendered.toLocaleString("pt-BR"),
-        label: "FEIÇÕES TERRITORIAIS NA MALHA DO IBGE · " + label
+        label: "FEIÇÕES DO IBGE · " + label
       };
     }
-    return { value: "sem dado", label: "FEIÇÕES TERRITORIAIS NA MALHA DO IBGE · " + label };
+    return { value: "Sem dado", label: "FEIÇÕES DO IBGE · " + label };
   }
 
   // Tooltip de município sem população: só nomeia cobertura parcial quando
@@ -189,8 +190,12 @@
 
   function updateHeroFeatureStat(featureCount, coverage) {
     const stat = heroFeatureStat(featureCount, coverage);
-    if (heroFeatureCount) heroFeatureCount.textContent = stat.value;
-    if (heroFeatureLabel) heroFeatureLabel.textContent = stat.label;
+    if (heroFeatureCount && heroFeatureCount.textContent !== stat.value) {
+      heroFeatureCount.textContent = stat.value;
+    }
+    if (heroFeatureLabel && heroFeatureLabel.textContent !== stat.label) {
+      heroFeatureLabel.textContent = stat.label;
+    }
   }
 
   async function getJson(url) {
