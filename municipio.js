@@ -1,4 +1,6 @@
 (() => {
+  const SIDRA_SOURCE_URL = "https://sidra.ibge.gov.br/tabela/4709";
+  const SIDRA_SOURCE_LABEL = "Consultar tabela oficial ↗";
   const code = (new URLSearchParams(location.search).get("codigo") || "").replace(/\D/g, "");
   const name = document.getElementById("city-name");
   const state = document.getElementById("city-state");
@@ -55,24 +57,39 @@
         counts = " (" + covered.toLocaleString("pt-BR") + " de " + reference.toLocaleString("pt-BR") + " municípios retornados)";
       }
     }
+    // Causa verificada só para Boa Esperança do Norte (5101837), instalado
+    // oficialmente em 01/01/2025 segundo a página do IBGE Cidades e Estados,
+    // depois da data de referência do Censo 2022. Qualquer outro código
+    // mantém o texto sem causa verificada, sem explicação emprestada.
+    const isBoaEsperancaDoNorte = String(municipalityCode) === "5101837";
     return {
       title: "Sem valor de população na fonte consultada",
       text: "Este município consta no cadastro oficial de referência, mas não há valor de população do Censo 2022 para ele no conjunto consultado. "
         + "A cobertura da consulta é parcial" + counts + ", conforme os metadados da resposta da fonte IBGE/SIDRA, tabela 4709, variável 93, "
-        + "e nenhum valor foi estimado ou preenchido. A causa da ausência não foi verificada.",
-      sourceUrl: "https://sidra.ibge.gov.br/tabela/4709",
-      sourceLabel: "Consultar tabela oficial ↗"
+        + "e nenhum valor foi estimado ou preenchido. "
+        + (isBoaEsperancaDoNorte
+          ? "Boa Esperança do Norte foi instalado oficialmente em 01/01/2025, depois da data de referência do Censo 2022 (1º de agosto de 2022), "
+            + "por isso não há valor do Censo 2022 para ele como município no conjunto consultado."
+          : "A causa da ausência não foi verificada."),
+      sourceUrl: SIDRA_SOURCE_URL,
+      sourceLabel: SIDRA_SOURCE_LABEL,
+      extraSourceUrl: isBoaEsperancaDoNorte
+        ? "https://www.ibge.gov.br/cidades-e-estados/mt/boa-esperanca-do-norte.html"
+        : null,
+      extraSourceLabel: isBoaEsperancaDoNorte
+        ? "Fonte IBGE, Boa Esperança do Norte ↗"
+        : null
     };
   }
   // coverage-helpers:end
 
-  function appendSourceLink(url, labelText) {
+  function appendSourceLink(url, labelText, extraStyle) {
     const source = document.createElement("a");
     source.href = url;
     source.target = "_blank";
     source.rel = "noreferrer";
     source.textContent = labelText;
-    source.style.cssText = "display:inline-block;margin-top:10px;color:var(--cyan);font-size:10px;font-weight:700";
+    source.style.cssText = "display:inline-block;margin-top:10px;color:var(--cyan);font-size:10px;font-weight:700" + (extraStyle || "");
     populationCard.append(source);
   }
 
@@ -118,14 +135,17 @@
         ? absence.text
         : "Não foi localizado um valor válido para este município no conjunto consultado.";
       appendSourceLink(
-        absence ? absence.sourceUrl : "https://sidra.ibge.gov.br/tabela/4709",
-        absence ? absence.sourceLabel : "Consultar tabela oficial ↗"
+        absence ? absence.sourceUrl : SIDRA_SOURCE_URL,
+        absence ? absence.sourceLabel : SIDRA_SOURCE_LABEL
       );
+      if (absence && absence.extraSourceUrl) {
+        appendSourceLink(absence.extraSourceUrl, absence.extraSourceLabel, ";margin-left:14px");
+      }
       return;
     }
 
     populationCard.querySelector("h2").textContent = record.value.toLocaleString("pt-BR") + " habitantes";
     populationCard.querySelector("p").textContent = "Censo Demográfico 2022 · População residente. Data de referência: 1º de agosto de 2022. Fonte: IBGE/SIDRA, tabela 4709, variável 93.";
-    appendSourceLink("https://sidra.ibge.gov.br/tabela/4709", "Consultar tabela oficial ↗");
+    appendSourceLink(SIDRA_SOURCE_URL, SIDRA_SOURCE_LABEL);
   });
 })();
