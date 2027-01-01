@@ -136,6 +136,48 @@ describe("GET /api/v1/indicadores/populacao", { concurrency: false }, () => {
     assert.equal(coverage.missingCount, 0);
   });
 
+  test("valor negativo ou fracionário não é publicado e vira ausência nomeada", async (t) => {
+    const codigos = codigosSinteticos(5006);
+    const linhas = linhasSidra(codigos);
+    // Contagem de habitantes não admite negativo nem fração, em nenhuma
+    // das grafias da fonte: nenhum destes sai publicado.
+    const invalidos = ["-5", "-1.234", "-0", "10,5", "1.234,5"];
+    invalidos.forEach((valor, i) => {
+      linhas[i + 1] = { D1C: codigos[i], V: valor };
+    });
+    // Zero é contagem válida e decimal zerado continua inteiro.
+    linhas[invalidos.length + 1] = { D1C: codigos[invalidos.length], V: "0" };
+    linhas[invalidos.length + 2] = { D1C: codigos[invalidos.length + 1], V: "1.000,00" };
+    comFetch(t, roteador({
+      sidra: () => respostaJson(linhas),
+      referencia: () => respostaJson(linhasDeReferencia(codigos))
+    }));
+    const res = await invocar(handler, { method: "GET", query: {} });
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.body.metadata.recordCount, 5001);
+    for (const registro of res.body.data) {
+      assert.ok(Number.isInteger(registro.value));
+      assert.ok(registro.value >= 0);
+      assert.ok(!Object.is(registro.value, -0));
+    }
+    const porCodigo = new Map(res.body.data.map((r) => [r.municipalityCode, r.value]));
+    assert.equal(porCodigo.get(codigos[invalidos.length]), 0);
+    assert.equal(porCodigo.get(codigos[invalidos.length + 1]), 1000);
+    const coverage = res.body.metadata.coverage;
+    // Cobertura parcial nunca sai como complete: os inválidos são
+    // nomeados como ausentes, sem valor estimado ou preenchido.
+    assert.equal(coverage.status, "partial");
+    assert.equal(coverage.returnedCount, 5001);
+    assert.equal(coverage.missingCount, invalidos.length);
+    assert.deepEqual(
+      [...coverage.missingCodes].sort(),
+      codigos.slice(0, invalidos.length).sort()
+    );
+    for (const codigo of codigos.slice(0, invalidos.length)) {
+      assert.ok(!porCodigo.has(codigo));
+    }
+  });
+
   test("falha da referência rebaixa para unverified e mantém a população", async (t) => {
     const codigos = codigosSinteticos(5001);
     comFetch(t, roteador({

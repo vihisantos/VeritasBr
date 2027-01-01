@@ -144,6 +144,71 @@ describe("GET /api/v1/territorio/malha", { concurrency: false }, () => {
     assert.equal(coverage.missingCount, 0);
   });
 
+  test("feição sem geometria não é publicada nem conta como município coberto", async (t) => {
+    const codigos = codigosSinteticos(5007);
+    const payload = colecao(codigos);
+    // Nenhuma destas feições tem geometria para publicar, em nenhuma
+    // grafia: ausente, nula, vazia, sem tipo, sem coordenadas ou com
+    // coordenadas vazias.
+    const semGeometria = [
+      undefined,
+      null,
+      {},
+      { coordinates: [[[0, 0], [1, 0], [1, 1], [0, 0]]] },
+      { type: "Polygon" },
+      { type: "Polygon", coordinates: [] }
+    ];
+    semGeometria.forEach((geometry, i) => {
+      payload.features[i] = { ...payload.features[i], geometry };
+    });
+    comFetch(t, roteador({
+      malha: () => respostaJson(payload),
+      referencia: () => respostaJson(linhasDeReferencia(codigos))
+    }));
+    const res = await invocar(handler);
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.body.metadata.featureCount, 5001);
+    for (const feature of res.body.data.features) {
+      assert.ok(feature.geometry);
+      assert.ok(Array.isArray(feature.geometry.coordinates));
+      assert.ok(feature.geometry.coordinates.length > 0);
+    }
+    const coverage = res.body.metadata.coverage;
+    // Cobertura parcial nunca sai como complete por feição sem geometria:
+    // os municípios dela são nomeados como ausentes, sem geometria
+    // estimada ou preenchida.
+    assert.equal(coverage.status, "partial");
+    assert.equal(coverage.returnedCount, 5001);
+    assert.equal(coverage.missingCount, semGeometria.length);
+    assert.deepEqual(
+      [...coverage.missingCodes].sort(),
+      codigos.slice(0, semGeometria.length).sort()
+    );
+    for (const codigo of codigos.slice(0, semGeometria.length)) {
+      assert.ok(!res.body.data.features.some(
+        (f) => f.properties.veritas_code === codigo
+      ));
+    }
+  });
+
+  test("feição sem geometria também não entra na conta sem referência", async (t) => {
+    const codigos = codigosSinteticos(5002);
+    const payload = colecao(codigos);
+    payload.features[0] = { ...payload.features[0], geometry: null };
+    comFetch(t, roteador({
+      malha: () => respostaJson(payload),
+      referencia: () => respostaErroHttp(500)
+    }));
+    const res = await invocar(handler);
+    assert.equal(res.statusCode, 200);
+    // Falha da referência complementar não derruba a malha, e a feição
+    // sem geometria continua fora da publicação e da conta.
+    assert.equal(res.body.metadata.featureCount, 5001);
+    const coverage = res.body.metadata.coverage;
+    assert.equal(coverage.status, "unverified");
+    assert.equal(coverage.returnedCount, 5001);
+  });
+
   test("falha da referência rebaixa para unverified e mantém a malha", async (t) => {
     const codigos = codigosSinteticos(5001);
     comFetch(t, roteador({

@@ -16,9 +16,13 @@ module.exports = async function handler(req, res) {
     const municipalities = rows.map(city => {
       const uf = city.microrregiao?.mesorregiao?.UF
         || city["regiao-imediata"]?.["regiao-intermediaria"]?.UF;
+      // Mesmo trim do cadastro de referência dos demais endpoints: nome
+      // só de espaços, ou que não é texto, vira nulo e não sai publicado
+      // em branco; nome válido sai sem os espaços das bordas.
+      const name = typeof city.nome === "string" && city.nome.trim() ? city.nome.trim() : null;
       return {
         code: String(city.id),
-        name: city.nome,
+        name,
         state: uf?.sigla || null,
         stateName: uf?.nome || null
       };
@@ -34,7 +38,10 @@ module.exports = async function handler(req, res) {
       .map(city => {
         const uf = city.microrregiao?.mesorregiao?.UF
           || city["regiao-imediata"]?.["regiao-intermediaria"]?.UF;
-        return { code: String(city.id), name: city.nome || null, state: uf?.sigla || null };
+        // A mesma normalização da publicação: nome só de espaços conta
+        // como ausente aqui também, com nome nulo, e rebaixa a cobertura.
+        const name = typeof city.nome === "string" && city.nome.trim() ? city.nome.trim() : null;
+        return { code: String(city.id), name, state: uf?.sigla || null };
       })
       .filter(city => !/^\d{7}$/.test(city.code) || !city.name);
     // Duplicidade também rebaixa a cobertura: com um código repetido, o

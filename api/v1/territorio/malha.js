@@ -82,6 +82,20 @@ function buildCoverage(returnedCodes, referenceResult, limitation) {
   };
 }
 
+// Feição sem geometria não cobre município nenhum: geometry ausente, nula,
+// sem tipo ou sem coordenadas (e, em GeometryCollection, sem geometries)
+// não é publicada nem entra na conta de cobertura, então o município
+// aparece como ausente e a cobertura não fecha complete por ele. A
+// checagem é só de presença, não valida a topologia das coordenadas.
+function hasGeometry(feature) {
+  const geometry = feature?.geometry;
+  if (!geometry || typeof geometry !== "object") return false;
+  if (typeof geometry.type !== "string" || !geometry.type.trim()) return false;
+  if (Array.isArray(geometry.coordinates)) return geometry.coordinates.length > 0;
+  if (Array.isArray(geometry.geometries)) return geometry.geometries.length > 0;
+  return false;
+}
+
 // Fonte principal encapsulada, incluindo o consumo do corpo: a promessa
 // entra no allSettled junto da referência complementar, então os dois corpos
 // são consumidos em paralelo e lentidão da referência não deixa o corpo
@@ -112,6 +126,7 @@ module.exports = async function handler(req, res) {
     const payload = payloadResult.value;
 
     const features = payload.features.map(feature => {
+      if (!hasGeometry(feature)) return null;
       const props = feature.properties || {};
       // Tenta os campos alternativos quando o primeiro existe mas não
       // valida, em vez de descartar a feição de imediato.
@@ -131,8 +146,10 @@ module.exports = async function handler(req, res) {
       features.map(feature => feature.properties.veritas_code),
       referenceResult,
       "Cobertura medida contra o cadastro de municípios da API de Localidades "
-      + "do IBGE no momento da coleta. Município do cadastro ausente na malha "
-      + "não tem geometria publicada neste endpoint, e nenhuma geometria é "
+      + "do IBGE no momento da coleta. Município do cadastro ausente na malha, "
+      + "inclusive quando a feição dele vem sem geometria, não tem geometria "
+      + "publicada neste endpoint e não conta como coberto, e nenhuma "
+      + "geometria é "
       + "estimada ou preenchida. A causa de uma ausência na fonte oficial "
       + "não é afirmada aqui. O status mede ausência em relação ao cadastro: "
       + "código retornado fora do cadastro é divulgado em unexpectedCodes e, "

@@ -86,7 +86,13 @@ function parseValue(raw) {
   const value = String(raw ?? "").trim();
   if (!value || value === "..." || value === "-" || value === "X") return null;
   const parsed = Number(value.replace(/\./g, "").replace(",", "."));
-  return Number.isFinite(parsed) ? parsed : null;
+  // População residente é contagem de habitantes: valor negativo ou
+  // fracionário vindo da fonte é inválido e não sai publicado. Ele segue
+  // o mesmo caminho do valor não publicado, sem estimativa nem
+  // preenchimento, e o município aparece como ausente na cobertura.
+  // O zero é contagem válida e continua publicado; "-0" não é.
+  if (!Number.isInteger(parsed) || parsed < 0 || Object.is(parsed, -0)) return null;
+  return parsed;
 }
 
 // Fonte principal encapsulada, incluindo o consumo do corpo: a promessa
@@ -133,8 +139,10 @@ module.exports = async function handler(req, res) {
       referenceResult,
       "Cobertura medida contra o cadastro de municípios da API de Localidades "
       + "do IBGE no momento da coleta. Município do cadastro sem população "
-      + "do Censo 2022 publicada neste endpoint, esteja ele ausente na tabela "
-      + "ou presente sem valor publicado, não recebe valor estimado ou "
+      + "do Censo 2022 publicada neste endpoint, esteja ele ausente na tabela, "
+      + "presente sem valor publicado ou presente com valor negativo ou "
+      + "fracionário, que é inválido para contagem de habitantes, não recebe "
+      + "valor estimado ou "
       + "preenchido. A causa de uma ausência na fonte oficial não é afirmada "
       + "aqui. O status mede ausência em relação ao cadastro: código "
       + "retornado fora do cadastro é divulgado em unexpectedCodes e, "

@@ -81,6 +81,45 @@ describe("GET /api/v1/territorio/municipios", { concurrency: false }, () => {
     assert.ok(!res.body.data.some((m) => m.code === "123"));
   });
 
+  test("nome só de espaços não sai em branco e conta como ausente nomeado", async (t) => {
+    const codigos = codigosSinteticos(5001);
+    const linhas = linhasDeReferencia(codigos);
+    // Nome válido com espaços nas bordas sai aparado, pelo mesmo trim
+    // do cadastro de referência dos demais endpoints.
+    linhas[0] = { ...linhas[0], nome: `  ${linhas[0].nome}  ` };
+    // Nome só de espaços, ou que não é texto, não é nome publicado.
+    linhas.push({ id: 2000001, nome: "   " });
+    linhas.push({ id: 2000002, nome: "\t\n" });
+    linhas.push({ id: 2000003, nome: 123 });
+    comFetch(t, () => respostaJson(linhas));
+    const res = await invocar(handler);
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.body.metadata.recordCount, 5001);
+    assert.equal(res.body.data[0].name, `Município Sintético ${codigos[0]}`);
+    for (const municipio of res.body.data) {
+      assert.equal(typeof municipio.name, "string");
+      assert.ok(municipio.name.length > 0);
+      assert.equal(municipio.name, municipio.name.trim());
+    }
+    const coverage = res.body.metadata.coverage;
+    // Cobertura parcial nunca sai como complete: os sem nome são
+    // nomeados pelo código, com nome nulo, e não aparecem nos dados.
+    assert.equal(coverage.status, "partial");
+    assert.equal(coverage.referenceCount, 5004);
+    assert.equal(coverage.returnedCount, 5001);
+    assert.equal(coverage.missingCount, 3);
+    assert.deepEqual(
+      [...coverage.missingCodes].sort(),
+      ["2000001", "2000002", "2000003"]
+    );
+    for (const ausente of coverage.missingMunicipalities) {
+      assert.equal(ausente.name, null);
+    }
+    for (const codigo of ["2000001", "2000002", "2000003"]) {
+      assert.ok(!res.body.data.some((m) => m.code === codigo));
+    }
+  });
+
   test("código duplicado é divulgado e rebaixa a cobertura para partial", async (t) => {
     const codigos = codigosSinteticos(5001);
     const linhas = linhasDeReferencia(codigos);
