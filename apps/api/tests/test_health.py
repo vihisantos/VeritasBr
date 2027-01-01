@@ -15,14 +15,19 @@ def test_health_retorna_ok_com_servico_e_versao() -> None:
     }
 
 
-def test_unica_rota_da_aplicacao_e_health() -> None:
+def test_rotas_da_aplicacao_sao_saude_e_fontes_publicas() -> None:
     app = create_app()
     rotas = {
         route.path
         for route in app.routes
         if getattr(route, "methods", None)
     }
-    assert rotas == {"/health"}
+    assert rotas == {
+        "/health",
+        "/fontes",
+        "/fontes/{slug}",
+        "/fontes/{slug}/rotulo",
+    }
 
 
 def test_documentacao_e_openapi_desabilitados() -> None:
