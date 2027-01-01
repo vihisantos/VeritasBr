@@ -33,6 +33,11 @@ function buildCoverage(returnedCodes, referenceResult, limitation) {
   // returnedCount conta itens retornados, inclusive duplicados; ausência e
   // inesperado são calculados por conjunto de códigos, e a duplicidade é
   // divulgada à parte, inclusive quando a referência não pôde ser verificada.
+  // Decisão registrada: com referência independente, duplicado sozinho não
+  // rebaixa o status, porque não mascara ausência, que é calculada por
+  // conjunto, e complete não afirma unicidade. Duplicado acompanhado de
+  // ausente continua partial pelo ausente. É diferente do endpoint do
+  // próprio cadastro, sem referência independente, onde duplicado rebaixa.
   const returnedCounts = new Map();
   for (const code of returnedCodes) {
     returnedCounts.set(code, (returnedCounts.get(code) || 0) + 1);
@@ -154,7 +159,14 @@ module.exports = async function handler(req, res) {
       + "não é afirmada aqui. O status mede ausência em relação ao cadastro: "
       + "código retornado fora do cadastro é divulgado em unexpectedCodes e, "
       + "sozinho, não muda o status, então complete não afirma igualdade "
-      + "exata entre os conjuntos."
+      + "exata entre os conjuntos. Código duplicado na malha é divulgado em "
+      + "duplicateCodes e, sozinho, também não muda o status, porque a "
+      + "ausência é calculada por conjunto de códigos e o duplicado não a "
+      + "mascara; duplicado acompanhado de ausente continua partial pelo "
+      + "ausente nomeado. As feições repetidas continuam publicadas como "
+      + "retornadas pela fonte, sem escolha nem fusão entre elas, então "
+      + "complete não afirma unicidade e a contagem de feições não deve ser "
+      + "lida como contagem de municípios únicos."
     );
     // Cobertura não verificada por falha transitória da referência não fica
     // em cache pelo prazo longo das respostas verificadas.

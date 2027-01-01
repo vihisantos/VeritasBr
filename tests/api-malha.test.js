@@ -142,6 +142,38 @@ describe("GET /api/v1/territorio/malha", { concurrency: false }, () => {
     assert.equal(coverage.unexpectedCount, 1);
     assert.deepEqual(coverage.unexpectedCodes, ["2999999"]);
     assert.equal(coverage.missingCount, 0);
+    // Decisão registrada: duplicado sozinho, com referência independente,
+    // não rebaixa o status, porque não mascara ausência, e complete não
+    // afirma unicidade. As feições repetidas saem como a fonte retornou.
+    assert.equal(coverage.status, "complete");
+    assert.equal(
+      res.body.data.features.filter(
+        (f) => f.properties.veritas_code === codigos[0]
+      ).length,
+      2
+    );
+    assert.match(coverage.limitation, /duplicateCodes/);
+    assert.match(coverage.limitation, /complete não afirma unicidade/);
+  });
+
+  test("duplicado acompanhado de ausente continua partial pelo ausente", async (t) => {
+    const codigos = codigosSinteticos(5001);
+    const payload = colecao([...codigos, codigos[0]]);
+    const referencia = [...codigos, "2000001"];
+    comFetch(t, roteador({
+      malha: () => respostaJson(payload),
+      referencia: () => respostaJson(linhasDeReferencia(referencia))
+    }));
+    const res = await invocar(handler);
+    assert.equal(res.statusCode, 200);
+    const coverage = res.body.metadata.coverage;
+    // O duplicado não mascara a ausência: nunca complete com ausente.
+    assert.equal(coverage.status, "partial");
+    assert.equal(coverage.returnedCount, 5002);
+    assert.equal(coverage.duplicateCount, 1);
+    assert.deepEqual(coverage.duplicateCodes, [codigos[0]]);
+    assert.equal(coverage.missingCount, 1);
+    assert.deepEqual(coverage.missingCodes, ["2000001"]);
   });
 
   test("feição sem geometria não é publicada nem conta como município coberto", async (t) => {
