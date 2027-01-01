@@ -1,3 +1,6 @@
+import Link from "next/link";
+import { NavegacaoPublica } from "./_components/pagina-publica";
+
 const principios = [
   {
     titulo: "Fonte rastreável",
@@ -21,6 +24,27 @@ const principios = [
   },
 ];
 
+const paginasPublicas = [
+  {
+    href: "/metodologia",
+    titulo: "Metodologia",
+    texto:
+      "Como o conteúdo é classificado e apurado, e por que ainda não há busca nesta base.",
+  },
+  {
+    href: "/fontes",
+    titulo: "Fontes",
+    texto:
+      "Fontes oficiais inventariadas, hierarquia de evidências e registro mínimo de proveniência.",
+  },
+  {
+    href: "/correcoes",
+    titulo: "Correções",
+    texto:
+      "Política de correções, contestação e direito de resposta, e o estado do canal de contestação.",
+  },
+] as const;
+
 export default function Home() {
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-3xl flex-col gap-10 px-6 py-16">
@@ -28,6 +52,7 @@ export default function Home() {
         <p className="text-sm font-semibold tracking-wide text-emerald-800 uppercase">
           Veritas Brasil
         </p>
+        <NavegacaoPublica atual="/" />
         <h1 className="text-4xl font-bold text-neutral-900">
           Esqueleto em construção
         </h1>
@@ -52,6 +77,36 @@ export default function Home() {
                 {principio.titulo}
               </h3>
               <p className="mt-2 text-neutral-700">{principio.texto}</p>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section
+        aria-labelledby="paginas-publicas"
+        className="flex flex-col gap-4"
+      >
+        <h2
+          id="paginas-publicas"
+          className="text-2xl font-semibold text-neutral-900"
+        >
+          Páginas públicas
+        </h2>
+        <ul className="flex flex-col gap-4">
+          {paginasPublicas.map((pagina) => (
+            <li
+              key={pagina.href}
+              className="rounded-lg border border-neutral-300 bg-white p-5"
+            >
+              <h3 className="font-semibold text-neutral-900">
+                <Link
+                  href={pagina.href}
+                  className="text-emerald-900 underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800"
+                >
+                  {pagina.titulo}
+                </Link>
+              </h3>
+              <p className="mt-2 text-neutral-700">{pagina.texto}</p>
             </li>
           ))}
         </ul>
