@@ -1,6 +1,6 @@
 # ADR 0002 — Monólito modular ou serviços separados
 
-**Status:** Proposta, aguardando aprovação de Vitor. Nenhum esqueleto, migração ou separação de serviços deve ser criado a partir desta ADR antes disso, e o merge do documento, sozinho, não conta como aprovação; a aprovação precisa ficar registrada de forma explícita por ele, na issue ou na própria ADR.
+**Status:** Aprovada por Vitor em 29/12/2026, de forma explícita e uma por vez. A aprovação vale para a direção e as condições registradas nesta ADR; o que ela deixou em aberto, fornecedor, custo, números e textos finais quando aplicável, continua dependendo de decisão própria dele, e o merge do documento, sozinho, nunca contou como aprovação.
 **Data:** 27/12/2026
 **Issue:** #8, ADRs das decisões pendentes
 **Base:** documento fundador VB-DOC-001, arquitetura VB-DOC-007, ADR 0001 (issue #7, modelo de dados e proveniência) e issue #10 (esqueleto web e API).

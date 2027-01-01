@@ -1,7 +1,7 @@
 # Arquitetura inicial — visão de contexto
 
 **Identificador:** VB-DOC-007  
-**Status:** Diretriz preliminar; decisões técnicas sujeitas a protótipo e ADRs.
+**Status:** Diretriz preliminar; as decisões técnicas pendentes foram resolvidas nas ADRs 0001 a 0009, aprovadas por Vitor uma por vez, 0001 a 0003 em 29/12/2026 e 0004 a 0009 em 01/01/2027. Fornecedor, custo e números que as ADRs deixaram em aberto continuam dependendo de decisão própria dele.
 
 ## Objetivos arquiteturais
 
@@ -60,15 +60,16 @@ A arquitetura deverá prever identidade de usuário, consentimentos, papéis, pe
 
 Adotar menor privilégio, gestão segura de segredos, autenticação forte para funções administrativas, logs protegidos, backups testados, monitoramento, resposta a incidentes e revisão de dependências. Não armazenar dados sensíveis sem necessidade e base legal definida.
 
-## Decisões pendentes
+## Decisões resolvidas em ADR
 
-- Monólito modular ou serviços separados.
-- Estratégia de autenticação e autorização.
-- Hospedagem e residência de dados.
-- Provedor de busca.
-- Política de preservação documental.
-- Licenças e condições de reutilização de dados.
-- Modelo de API pública.
-- Estratégia de observabilidade e recuperação.
+- Modelo de dados e proveniência, [ADR 0001](adr/0001-modelo-de-dados-e-proveniencia.md), aprovada em 29/12/2026.
+- Monólito modular ou serviços separados, [ADR 0002](adr/0002-monolito-modular.md), aprovada em 29/12/2026.
+- Estratégia de autenticação e autorização, [ADR 0003](adr/0003-autenticacao-e-autorizacao.md), aprovada em 29/12/2026.
+- Hospedagem e residência de dados, [ADR 0004](adr/0004-hospedagem-e-residencia-de-dados.md), aprovada em 01/01/2027.
+- Provedor de busca, [ADR 0005](adr/0005-provedor-de-busca.md), aprovada em 01/01/2027.
+- Política de preservação documental, [ADR 0006](adr/0006-preservacao-documental.md), aprovada em 01/01/2027.
+- Licenças e condições de reutilização de dados, [ADR 0007](adr/0007-licencas-e-reutilizacao.md), aprovada em 01/01/2027.
+- Modelo de API pública, [ADR 0008](adr/0008-api-publica.md), aprovada em 01/01/2027.
+- Estratégia de observabilidade e recuperação, [ADR 0009](adr/0009-observabilidade.md), aprovada em 01/01/2027.
 
-Cada decisão relevante deverá ser registrada como Architecture Decision Record (ADR).
+Cada decisão relevante nova deverá ser registrada como Architecture Decision Record (ADR), uma por vez, com aprovação explícita de Vitor; o merge do documento, sozinho, não conta como aprovação.

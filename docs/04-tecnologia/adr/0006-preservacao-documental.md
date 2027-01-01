@@ -1,6 +1,6 @@
 # ADR 0006 — Preservação documental
 
-**Status:** Proposta, aguardando aprovação explícita de Vitor. Nenhum armazenamento, fornecedor, cópia de longo prazo ou rotina de remoção deve ser contratado, criado ou colocado em produção a partir desta ADR antes disso, e o merge do documento, sozinho, não conta como aprovação; a aprovação precisa ficar registrada de forma explícita por ele, na issue ou na própria ADR. Esta é uma decisão sensível e sobe para ele uma por vez, com justificativa, consequências e riscos, conforme a regra registrada para a issue #8.
+**Status:** Aprovada por Vitor em 01/01/2027, de forma explícita e uma por vez. A aprovação vale para a direção e as condições registradas nesta ADR; o que ela deixou em aberto, fornecedor, custo, números e textos finais quando aplicável, continua dependendo de decisão própria dele, e o merge do documento, sozinho, nunca contou como aprovação.
 **Data:** 27/12/2026
 **Issue:** #8, ADRs das decisões pendentes
 **Base:** documento fundador VB-DOC-001, princípios institucionais VB-DOC-002, governança VB-DOC-003, arquitetura VB-DOC-007, roadmap VB-DOC-008, ADR 0001 (modelo de dados e proveniência), ADR 0002 (monólito modular), ADR 0003 (autenticação e autorização), ADR 0004 (hospedagem e residência de dados), ADR 0005 (provedor de busca), modelo lógico em `docs/03-dados/modelo-logico-postgresql.md` e requisitos de segurança, privacidade e acessibilidade da issue #9.

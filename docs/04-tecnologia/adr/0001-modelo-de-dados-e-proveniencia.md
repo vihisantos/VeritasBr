@@ -1,6 +1,6 @@
 # ADR 0001 — Modelo de dados e proveniência
 
-**Status:** Proposta. Aguarda aprovação; nenhuma migração deve ser criada a partir desta ADR antes disso.
+**Status:** Aprovada por Vitor em 29/12/2026, de forma explícita e uma por vez. A aprovação vale para a direção e as condições registradas nesta ADR; o que ela deixou em aberto, fornecedor, custo, números e textos finais quando aplicável, continua dependendo de decisão própria dele, e o merge do documento, sozinho, nunca contou como aprovação.
 **Data:** 26/12/2026
 **Issue:** #7, modelo de dados inicial e registro de proveniência
 **Base:** documento fundador VB-DOC-001, princípios institucionais VB-DOC-002, arquitetura VB-DOC-007, modelo conceitual VB-DOC-009, dicionário de entidades VB-DOC-010, proveniência e rastreabilidade VB-DOC-011 e inventário de fontes oficiais da issue #6.
