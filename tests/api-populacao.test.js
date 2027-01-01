@@ -134,6 +134,37 @@ describe("GET /api/v1/indicadores/populacao", { concurrency: false }, () => {
     assert.equal(coverage.duplicateCount, 1);
     assert.deepEqual(coverage.duplicateCodes, [codigos[0]]);
     assert.equal(coverage.missingCount, 0);
+    // Decisão registrada: duplicado sozinho, com referência independente,
+    // não rebaixa o status, porque não mascara ausência, e complete não
+    // afirma unicidade. Os registros repetidos saem como a fonte retornou.
+    assert.equal(coverage.status, "complete");
+    assert.equal(
+      res.body.data.filter((r) => r.municipalityCode === codigos[0]).length,
+      2
+    );
+    assert.match(coverage.limitation, /duplicateCodes/);
+    assert.match(coverage.limitation, /complete não afirma unicidade/);
+  });
+
+  test("duplicado acompanhado de ausente continua partial pelo ausente", async (t) => {
+    const codigos = codigosSinteticos(5001);
+    const linhas = linhasSidra(codigos);
+    linhas.push({ D1C: codigos[0], V: "1000" });
+    const referencia = [...codigos, "2000001"];
+    comFetch(t, roteador({
+      sidra: () => respostaJson(linhas),
+      referencia: () => respostaJson(linhasDeReferencia(referencia))
+    }));
+    const res = await invocar(handler, { method: "GET", query: {} });
+    assert.equal(res.statusCode, 200);
+    const coverage = res.body.metadata.coverage;
+    // O duplicado não mascara a ausência: nunca complete com ausente.
+    assert.equal(coverage.status, "partial");
+    assert.equal(coverage.returnedCount, 5002);
+    assert.equal(coverage.duplicateCount, 1);
+    assert.deepEqual(coverage.duplicateCodes, [codigos[0]]);
+    assert.equal(coverage.missingCount, 1);
+    assert.deepEqual(coverage.missingCodes, ["2000001"]);
   });
 
   test("valor negativo ou fracionário não é publicado e vira ausência nomeada", async (t) => {
