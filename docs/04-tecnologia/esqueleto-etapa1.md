@@ -4,8 +4,10 @@
 
 A base técnica mínima da Etapa 1, sem funcionalidade de negócio. Web em
 Next.js com TypeScript strict e Tailwind, API em Python com FastAPI,
-PostgreSQL apenas local para desenvolvimento, ambientes descritos e CI
-com testes e lint. As ADRs 0001 a 0009, aprovadas por Vitor, 0001 a 0003
+PostgreSQL apenas local para desenvolvimento e ambientes descritos. A
+CI com testes e lint está desenhada e validada localmente, mas o arquivo
+do workflow ainda não entrou no repositório, ver a seção CI abaixo, e a
+issue #10 segue aberta por isso. As ADRs 0001 a 0009, aprovadas por Vitor, 0001 a 0003
 em 29/12/2026 e 0004 a 0009 em 01/01/2027, são a direção e as condições
 deste esqueleto.
 
@@ -39,9 +41,13 @@ deploy dele foi feito e nenhum domínio foi apontado para ele.
 - `db/migrations`, vazio de propósito. Nenhuma migração existe ainda, os
   schemas bruto, normalizado, editorial e público da ADR 0001 entram nas
   issues seguintes.
-- `.github/workflows/ci.yml`, CI em pull request e em push na main, com
-  permissão somente de leitura, jobs separados para a suíte existente da
-  raiz, para a web e para a API. Sem segredo e sem deploy.
+- CI, ainda sem arquivo no repositório. O workflow desenhado roda em
+  pull request e em push na main, com permissão somente de leitura e
+  jobs separados para a suíte existente da raiz, para a web e para a
+  API, sem segredo e sem deploy, mas a integração que publica neste
+  repositório não tem permissão de workflows e o GitHub recusou a
+  criação de `.github/workflows/ci.yml` em 01/01/2027. Entra quando
+  Vitor conceder essa permissão ou adicionar o arquivo.
 - `docs/04-tecnologia/registro-licencas.md`, registro único de licenças
   das dependências diretas novas, conforme a ADR 0007.
 
@@ -85,9 +91,14 @@ docker compose up -d db
   pessoais e a Vercel seguindo para web e leitura pública, conforme a
   ADR 0004.
 
-## CI
+## CI, pendente de permissão
 
-Três jobs independentes. Testes existentes da raiz com Node 22 e
+O workflow está desenhado e os comandos dele foram executados e
+aprovados localmente neste ciclo, mas o arquivo
+`.github/workflows/ci.yml` ainda não está no repositório, pela recusa
+de permissão registrada na estrutura acima. Enquanto ele não entrar,
+não há CI rodando neste repositório e a issue #10 não fecha. Quando
+entrar, são três jobs independentes. Testes existentes da raiz com Node 22 e
 `npm test`, sem instalar dependência. Web com `npm ci` em `apps/web`,
 lint, typecheck e build. API com Python 3.12, instalação de
 `apps/api/requirements-dev.txt`, ruff e pytest. Actions oficiais

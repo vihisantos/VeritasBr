@@ -11,7 +11,10 @@ adoção neste esqueleto sujeita à auditoria do ciclo.
 Licenças conferidas em 01/01/2027 na metadata oficial de cada registro,
 `npm view` para os pacotes npm, JSON oficial do PyPI para os pacotes
 Python, campo de expressão de licença, página oficial do PostgreSQL
-para a imagem do banco local e repositórios oficiais das actions. O
+para a imagem do banco local e repositórios oficiais das actions. As
+linhas das actions valem para o workflow de CI desenhado, cujo arquivo
+ainda não entrou no repositório por falta de permissão de workflows da
+integração em 01/01/2027, ver esqueleto-etapa1.md. O
 que está abaixo é o que a fonte diz, sem interpretação além da
 compatibilidade declarada.
 
