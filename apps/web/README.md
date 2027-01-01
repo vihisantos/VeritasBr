@@ -4,6 +4,14 @@ Esqueleto web da Etapa 1, Next.js com App Router, TypeScript strict e
 Tailwind CSS. Sem funcionalidade de negócio, sem busca, sem login, sem
 fonte externa e sem telemetria ou rastreamento de leitor.
 
+Rotas públicas estáticas, issue #14: `/` (início), `/metodologia`,
+`/fontes` e `/correcoes`, resumindo os documentos do repositório sem
+criar regra nova. Registro em
+`docs/04-tecnologia/paginas-publicas-metodologia-fontes-correcoes.md`.
+A interface de pesquisa segue como follow-up dependente de dado
+ingerido publicado e do provedor da ADR 0005, sem campo de pesquisa
+decorativo.
+
 ## Como rodar localmente
 
 Pré-requisito, Node.js 22 ou superior.
