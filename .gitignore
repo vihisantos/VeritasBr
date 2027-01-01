@@ -1,2 +1,30 @@
 # Dados brutos e manifestos locais da prova de conceito eleitoral
 /data/raw/
+
+# Dependências e builds locais
+node_modules/
+.next/
+out/
+dist/
+build/
+*.tsbuildinfo
+next-env.d.ts
+
+# Python local
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+
+# Ambiente local, nunca versionar segredo
+.env
+.env.*
+!.env.example
+
+# Cobertura e artefatos locais
+coverage/
+htmlcov/
+.coverage
+*.log
+.DS_Store

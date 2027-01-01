@@ -1,0 +1,25 @@
+# PostgreSQL SOMENTE para desenvolvimento local.
+# Nenhum fornecedor de banco foi contratado ou provisionado.
+# Produção depende de fornecedor aprovado por Vitor, conforme a ADR 0004,
+# com residência no Brasil para as classes internas e pessoais.
+services:
+  db:
+    image: postgres:19
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-veritasbr_dev}
+      POSTGRES_USER: ${POSTGRES_USER:-veritasbr_dev}
+      # Senha apenas local de desenvolvimento, nunca usar em produção.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-veritasbr_dev_local}
+    ports:
+      # Bind só no loopback, o banco local não fica exposto na rede.
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - veritasbr_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-veritasbr_dev} -d $${POSTGRES_DB:-veritasbr_dev}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  veritasbr_pgdata:
