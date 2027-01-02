@@ -2,7 +2,7 @@ import { cache } from "react";
 
 /**
  * Cliente server-side da interface pública de fontes da issue #12
- * (GET /fontes e GET /fontes/ibge-localidades/rotulo).
+ * (GET /fontes, GET /fontes/{slug} e GET /fontes/ibge-localidades/rotulo).
  *
  * A URL base vem só da variável de ambiente de servidor
  * VERITASBR_API_BASE_URL, sem valor padrão e sem segredo no frontend,
@@ -18,6 +18,14 @@ import { cache } from "react";
  * pendentes de avaliação, URL oficial ou motivo de ausência como
  * estão e atribuição pública de catálogo só na aprovada. Qualquer
  * desvio, campo malformado ou campo extra recusa a resposta inteira.
+ * A ficha de uma fonte só é exibida se conferir, campo a campo, com
+ * a entrada conhecida daquele slug, incluindo escopo, licença ou
+ * motivo de ausência, periodicidade ou motivo de ausência, limitações
+ * conhecidas e o bloco public_label inteiro. Slug fora do formato é
+ * estado próprio sem chamada, slug bem formado fora do catálogo só
+ * vira não encontrado com o 404 estruturado conferido da API, e
+ * resposta 200 de slug desconhecido ou trocado recusa como
+ * indisponível em vez de inventar fonte.
  * O rótulo da fonte aprovada também é conferido e precisa declarar
  * published_data_label_available falso, porque atribuição de
  * catálogo não é rótulo de dado publicado, esse exige proveniência
@@ -55,6 +63,56 @@ export interface FonteResumo {
   doc_ref: string;
   public_label_available: boolean;
 }
+
+export interface RotuloCatalogo {
+  catalog_slug: string;
+  source_name: string;
+  publisher: string;
+  status: StatusFonte;
+  doc_ref: string;
+  source_url: string;
+  coverage_status: "partial" | "unknown";
+  coverage_text: string;
+}
+
+export interface BlocoRotuloPublico {
+  available: boolean;
+  label: RotuloCatalogo | null;
+  status: StatusFonte;
+  reason: string | null;
+  message: string;
+  published_data_label_available: boolean;
+  published_data_label_reason: string;
+}
+
+/** Ficha completa de GET /fontes/{slug}, forma conferida da API. */
+export interface FonteDetalhe {
+  slug: string;
+  name: string;
+  publisher: string;
+  publisher_slug: string;
+  kind: TipoFonte;
+  status: StatusFonte;
+  parent_slug: string | null;
+  official_url: string | null;
+  url_absence_reason: string | null;
+  coverage: CoberturaFonte;
+  doc_ref: string;
+  scope_description: string;
+  license_summary: string | null;
+  license_absence_reason: string | null;
+  update_frequency: string | null;
+  update_frequency_absence_reason: string | null;
+  known_limitations: string | null;
+  public_label: BlocoRotuloPublico;
+}
+
+export type ResultadoFonte =
+  | { estado: "ok"; fonte: FonteDetalhe }
+  | { estado: "slug_invalido" }
+  | { estado: "nao_encontrada" }
+  | { estado: "nao_configurada" }
+  | { estado: "indisponivel" };
 
 export type ResultadoFontes =
   | { estado: "ok"; fontes: FonteResumo[] }
@@ -211,6 +269,131 @@ const CATALOGO_ESPERADO: readonly FonteResumo[] = [
     "resultados-2026-boletim-de-urna",
   ),
 ];
+
+/** Campos da ficha além do resumo, espelho de app.catalog na API. */
+interface DetalheEsperado {
+  scope_description: string;
+  license_summary: string | null;
+  license_absence_reason: string | null;
+  update_frequency: string | null;
+  update_frequency_absence_reason: string | null;
+  known_limitations: string | null;
+}
+
+const DETALHE_ESPERADO: Record<string, DetalheEsperado> = {
+  "ibge-localidades": {
+    scope_description: "Divisão territorial oficial, UFs, municípios com código de 7 dígitos, distritos e hierarquia territorial",
+    license_summary: "Sem licença nomeada declarada na API; dados abertos federais sob LAI e Decreto nº 8.777/2016, citando o IBGE; o inventário registra reutilização livre inclusive comercial, com ressalva a confirmar na avaliação da ficha",
+    license_absence_reason: null,
+    update_frequency: "Sem calendário fixo, reflete a base vigente",
+    update_frequency_absence_reason: null,
+    known_limitations: "API não informa ETag nem Last-Modified de forma confiável; coletar com hash do conteúdo",
+  },
+  "ibge-malhas": {
+    scope_description: "Malhas territoriais em GeoJSON por API própria, citadas no inventário sem ficha própria",
+    license_summary: null,
+    license_absence_reason: "not_confirmed_in_inventory",
+    update_frequency: null,
+    update_frequency_absence_reason: "not_confirmed_in_inventory",
+    known_limitations: "Avaliar separadamente antes de qualquer coleta, conforme fontes-oficiais-brasil-v1.md",
+  },
+  "ibge-series-estatisticas": {
+    scope_description: "Séries estatísticas do IBGE, citadas no levantamento v1 só como avaliação separada pendente",
+    license_summary: null,
+    license_absence_reason: "not_confirmed_in_inventory",
+    update_frequency: null,
+    update_frequency_absence_reason: "not_confirmed_in_inventory",
+    known_limitations: "Nome segue o inventário, que fala só em séries estatísticas como avaliação separada; microdados estatísticos têm sigilo e termos próprios e não fazem parte da fonte de Localidades",
+  },
+  "tse-dados-abertos-2026": {
+    scope_description: "Conjuntos eleitorais oficiais em arquivos abertos",
+    license_summary: null,
+    license_absence_reason: "not_declared_in_catalog",
+    update_frequency: null,
+    update_frequency_absence_reason: "not_declared_in_catalog",
+    known_limitations: "Fonte-mãe dos conjuntos eleitorais deste catálogo; licença e periodicidade variam por conjunto e nunca são presumidas a partir do portal",
+  },
+  "tse-candidatos-2026": {
+    scope_description: "Candidaturas, bens declarados, coligações, vagas e certidões",
+    license_summary: "Creative Commons Atribuição, declarada no catálogo do TSE",
+    license_absence_reason: null,
+    update_frequency: "4 vezes ao dia durante o ciclo, declarado no catálogo",
+    update_frequency_absence_reason: null,
+    known_limitations: "Bens são declaração do candidato; certidões e fotos exigem revisão de privacidade antes de republicar",
+  },
+  "tse-resultados-2026": {
+    scope_description: "Votação por cargo, município, zona e seção, 1º e 2º turnos",
+    license_summary: "Creative Commons Atribuição, declarada no catálogo do TSE",
+    license_absence_reason: null,
+    update_frequency: "Diária, declarada no catálogo",
+    update_frequency_absence_reason: null,
+    known_limitations: "Retotalização e decisão judicial posterior podem mudar votos válidos e eleitos; marcar o instante da captura",
+  },
+  "tse-prestacao-contas-eleitorais-2026": {
+    scope_description: "Contas de candidatos e órgãos partidários, extratos e documentos",
+    license_summary: "Creative Commons Atribuição, declarada no catálogo do TSE",
+    license_absence_reason: null,
+    update_frequency: null,
+    update_frequency_absence_reason: "not_declared_in_catalog",
+    known_limitations: "Metadado anterior ao pleito; completude das contas finais não provada pelo catálogo",
+  },
+  "tse-prestacao-contas-partidarias-2026": {
+    scope_description: "Contas anuais partidárias e notas fiscais",
+    license_summary: "Creative Commons Atribuição, declarada no catálogo do TSE",
+    license_absence_reason: null,
+    update_frequency: "Semanal, declarada no catálogo",
+    update_frequency_absence_reason: null,
+    known_limitations: "Conta anual partidária não é conta de campanha",
+  },
+  "tse-partido-2026": {
+    scope_description: "Perfil de filiação partidária da eleição de 2026",
+    license_summary: "Creative Commons Atribuição, declarada no catálogo do TSE",
+    license_absence_reason: null,
+    update_frequency: "Sob demanda, declarada no catálogo",
+    update_frequency_absence_reason: null,
+    known_limitations: "Filiação individual é dado pessoal e político sensível; só agregado com finalidade",
+  },
+  "tse-eleitorado-2026": {
+    scope_description: "Eleitorado agregado, locais de votação e perfil por seção",
+    license_summary: "Creative Commons Atribuição, declarada no catálogo do TSE",
+    license_absence_reason: null,
+    update_frequency: "Sob demanda, declarada no catálogo",
+    update_frequency_absence_reason: null,
+    known_limitations: "Só agregado entra; célula pequena pode reidentificar, aplicar limiar mínimo e supressão",
+  },
+  "tse-comparecimento-abstencao-2026": {
+    scope_description: "Comparecimento e abstenção agregados por local e seção",
+    license_summary: null,
+    license_absence_reason: "not_declared_in_catalog",
+    update_frequency: "A cada eleição, declarada no catálogo",
+    update_frequency_absence_reason: null,
+    known_limitations: "Licença não declarada no catálogo conferido; conferir antes de reutilizar",
+  },
+  "tse-pesquisas-eleitorais-2026": {
+    scope_description: "Pesquisas registradas, contratantes, pagantes e questionários",
+    license_summary: "Creative Commons Atribuição, declarada no catálogo do TSE",
+    license_absence_reason: null,
+    update_frequency: "Diária, declarada no catálogo",
+    update_frequency_absence_reason: null,
+    known_limitations: "Registro não valida qualidade nem resultado; estimativa com margem, nunca fato de votação",
+  },
+  "tse-codigos-uf-municipios": {
+    scope_description: "Correspondência oficial entre código TSE e código IBGE",
+    license_summary: "Creative Commons Atribuição, declarada no catálogo do TSE",
+    license_absence_reason: null,
+    update_frequency: "Sob demanda, declarada no catálogo",
+    update_frequency_absence_reason: null,
+    known_limitations: "Única ponte autorizada entre município eleitoral e município IBGE; não correspondido fica nomeado, nunca aproximado",
+  },
+  "tse-boletim-urna-2026": {
+    scope_description: "Boletins de urna por UF e turno, com hash SHA2 da fonte",
+    license_summary: "Creative Commons Atribuição, declarada no catálogo do TSE",
+    license_absence_reason: null,
+    update_frequency: null,
+    update_frequency_absence_reason: "not_declared_in_catalog",
+    known_limitations: "Conjunto de apoio e auditoria, fora do primeiro recorte de publicação do inventário",
+  },
+};
 
 const LIMITE_CORPO_BYTES = 256 * 1024;
 
@@ -442,8 +625,15 @@ async function lerCorpoLimitado(resposta: Response): Promise<unknown> {
   return JSON.parse(texto) as unknown;
 }
 
-/** GET somente leitura, só 200 JSON válido volta, o resto é null. */
-async function buscarJson(caminho: string): Promise<unknown> {
+/**
+ * GET somente leitura com status, redirect não seguido, timeout,
+ * só JSON e corpo com teto em qualquer status. Erro de rede,
+ * redirect, tipo errado ou corpo acima do teto volta null, e a
+ * mensagem de erro da API nunca é republicada por quem chama.
+ */
+async function buscarJsonComStatus(
+  caminho: string,
+): Promise<{ status: number; corpo: unknown } | null> {
   const base = baseDaApi();
   if (base === null) return null;
   let resposta: Response;
@@ -458,18 +648,274 @@ async function buscarJson(caminho: string): Promise<unknown> {
     return null;
   }
   const tipoConteudo = resposta.headers.get("content-type") ?? "";
-  if (
-    resposta.status !== 200 ||
-    !tipoConteudo.toLowerCase().startsWith("application/json")
-  ) {
+  if (!tipoConteudo.toLowerCase().startsWith("application/json")) {
     await resposta.body?.cancel().catch(() => undefined);
     return null;
   }
   try {
-    return await lerCorpoLimitado(resposta);
+    const corpo = await lerCorpoLimitado(resposta);
+    if (corpo === null) return null;
+    return { status: resposta.status, corpo };
   } catch {
     return null;
   }
+}
+
+/** GET somente leitura, só 200 JSON válido volta, o resto é null. */
+async function buscarJson(caminho: string): Promise<unknown> {
+  const resultado = await buscarJsonComStatus(caminho);
+  return resultado !== null && resultado.status === 200
+    ? resultado.corpo
+    : null;
+}
+
+/**
+ * Bloco public_label esperado da entrada, espelho de _public_label
+ * em apps/api/app/fontes.py. Só a aprovada tem atribuição de
+ * catálogo, nenhuma tem rótulo de dado publicado neste corte.
+ */
+function rotuloEsperado(esperada: FonteResumo): BlocoRotuloPublico {
+  if (esperada.status !== "approved_initial_ingestion") {
+    return {
+      available: false,
+      label: null,
+      status: esperada.status,
+      reason: "source_not_approved_for_publication",
+      message:
+        `Fonte ${esperada.slug} com status ${esperada.status} não ` +
+        "sustenta rótulo público de dado publicado, só fonte " +
+        "aprovada para ingestão inicial",
+      published_data_label_available: false,
+      published_data_label_reason: "source_not_approved_for_publication",
+    };
+  }
+  return {
+    available: true,
+    label: {
+      catalog_slug: esperada.slug,
+      source_name: esperada.name,
+      publisher: esperada.publisher,
+      status: esperada.status,
+      doc_ref: esperada.doc_ref,
+      source_url: esperada.official_url ?? "",
+      coverage_status: esperada.coverage.status,
+      coverage_text: `Cobertura parcial: ${FALTA_IBGE_LOCALIDADES}`,
+    },
+    status: esperada.status,
+    reason: null,
+    message:
+      "Atribuição de catálogo da fonte aprovada; o rótulo de um " +
+      "dado publicado exige ainda o registro de proveniência " +
+      "com coleta registrada",
+    published_data_label_available: false,
+    published_data_label_reason:
+      "requires_provenance_record_with_registered_collection",
+  };
+}
+
+function rotuloEstrito(
+  valor: unknown,
+  esperada: FonteResumo,
+): BlocoRotuloPublico | null {
+  const item = registro(valor);
+  if (item === null) return null;
+  if (
+    !chavesExatas(item, [
+      "available",
+      "label",
+      "status",
+      "reason",
+      "message",
+      "published_data_label_available",
+      "published_data_label_reason",
+    ])
+  ) {
+    return null;
+  }
+  const esperado = rotuloEsperado(esperada);
+  if (
+    item.available !== esperado.available ||
+    item.status !== esperado.status ||
+    item.reason !== esperado.reason ||
+    item.message !== esperado.message ||
+    item.published_data_label_available !==
+      esperado.published_data_label_available ||
+    item.published_data_label_reason !==
+      esperado.published_data_label_reason
+  ) {
+    return null;
+  }
+  if (esperado.label === null) {
+    return item.label === null ? esperado : null;
+  }
+  const label = registro(item.label);
+  if (label === null) return null;
+  if (
+    !chavesExatas(label, [
+      "catalog_slug",
+      "source_name",
+      "publisher",
+      "status",
+      "doc_ref",
+      "source_url",
+      "coverage_status",
+      "coverage_text",
+    ])
+  ) {
+    return null;
+  }
+  const rotulo = esperado.label;
+  if (
+    label.catalog_slug !== rotulo.catalog_slug ||
+    label.source_name !== rotulo.source_name ||
+    label.publisher !== rotulo.publisher ||
+    label.status !== rotulo.status ||
+    label.doc_ref !== rotulo.doc_ref ||
+    label.source_url !== rotulo.source_url ||
+    label.coverage_status !== rotulo.coverage_status ||
+    label.coverage_text !== rotulo.coverage_text
+  ) {
+    return null;
+  }
+  return esperado;
+}
+
+/**
+ * Ficha conferida campo a campo com a entrada conhecida do slug
+ * pedido. Slug trocado, status promovido, cobertura completa falsa,
+ * campo extra ou ausente e bloco de rótulo divergente recusam a
+ * ficha inteira.
+ */
+function detalheEstrito(corpo: unknown, slug: string): FonteDetalhe | null {
+  const esperada = CATALOGO_ESPERADO.find((fonte) => fonte.slug === slug);
+  const extra = DETALHE_ESPERADO[slug];
+  if (esperada === undefined || extra === undefined) return null;
+  const item = registro(corpo);
+  if (item === null) return null;
+  if (
+    !chavesExatas(item, [
+      "slug",
+      "publisher",
+      "publisher_slug",
+      "name",
+      "kind",
+      "status",
+      "scope_description",
+      "coverage",
+      "doc_ref",
+      "official_url",
+      "url_absence_reason",
+      "license_summary",
+      "license_absence_reason",
+      "update_frequency",
+      "update_frequency_absence_reason",
+      "known_limitations",
+      "parent_slug",
+      "public_label",
+    ])
+  ) {
+    return null;
+  }
+  if (
+    item.slug !== esperada.slug ||
+    item.publisher !== esperada.publisher ||
+    item.publisher_slug !== esperada.publisher_slug ||
+    item.name !== esperada.name ||
+    item.kind !== esperada.kind ||
+    item.status !== esperada.status ||
+    item.scope_description !== extra.scope_description ||
+    item.doc_ref !== esperada.doc_ref ||
+    item.official_url !== esperada.official_url ||
+    item.url_absence_reason !== esperada.url_absence_reason ||
+    item.license_summary !== extra.license_summary ||
+    item.license_absence_reason !== extra.license_absence_reason ||
+    item.update_frequency !== extra.update_frequency ||
+    item.update_frequency_absence_reason !==
+      extra.update_frequency_absence_reason ||
+    item.known_limitations !== extra.known_limitations ||
+    item.parent_slug !== esperada.parent_slug
+  ) {
+    return null;
+  }
+  const cobertura = coberturaEstrita(item.coverage, esperada.coverage);
+  if (cobertura === null) return null;
+  const rotulo = rotuloEstrito(item.public_label, esperada);
+  if (rotulo === null) return null;
+  return {
+    slug: esperada.slug,
+    name: esperada.name,
+    publisher: esperada.publisher,
+    publisher_slug: esperada.publisher_slug,
+    kind: esperada.kind,
+    status: esperada.status,
+    parent_slug: esperada.parent_slug,
+    official_url: esperada.official_url,
+    url_absence_reason: esperada.url_absence_reason,
+    coverage: cobertura,
+    doc_ref: esperada.doc_ref,
+    scope_description: extra.scope_description,
+    license_summary: extra.license_summary,
+    license_absence_reason: extra.license_absence_reason,
+    update_frequency: extra.update_frequency,
+    update_frequency_absence_reason: extra.update_frequency_absence_reason,
+    known_limitations: extra.known_limitations,
+    public_label: rotulo,
+  };
+}
+
+/** 404 estruturado conferido, sem republicar a mensagem da API. */
+function naoEncontradaEstrita(corpo: unknown, slug: string): boolean {
+  const raiz = registro(corpo);
+  if (raiz === null || !chavesExatas(raiz, ["error"])) return false;
+  const erro = registro(raiz.error);
+  if (erro === null) return false;
+  if (!chavesExatas(erro, ["code", "message", "slug"])) return false;
+  return (
+    erro.code === "source_not_found" &&
+    erro.slug === slug &&
+    erro.message === `Fonte fora do catálogo: ${slug}`
+  );
+}
+
+const SLUG_FONTE_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+export const buscarFonte = cache(
+  async (slugBruto: string): Promise<ResultadoFonte> => {
+    const slug = slugBruto.trim().toLowerCase();
+    // Slug fora do formato do catálogo é estado próprio e não vira
+    // chamada nem fonte inventada, com ou sem API configurada.
+    if (slug.length > 80 || !SLUG_FONTE_RE.test(slug)) {
+      return { estado: "slug_invalido" };
+    }
+    if (baseDaApi() === null) return { estado: "nao_configurada" };
+    const resultado = await buscarJsonComStatus(
+      `/fontes/${encodeURIComponent(slug)}`,
+    );
+    if (resultado === null) return { estado: "indisponivel" };
+    if (resultado.status === 200) {
+      const fonte = detalheEstrito(resultado.corpo, slug);
+      return fonte === null
+        ? { estado: "indisponivel" }
+        : { estado: "ok", fonte };
+    }
+    // Não encontrado só com 404 estruturado conferido e slug fora do
+    // catálogo conhecido. 404 de fonte conhecida é contradição da
+    // API e vira indisponível, nunca ausência inventada. 500 e
+    // qualquer outro status idem, sem vazar mensagem interna.
+    if (
+      resultado.status === 404 &&
+      !CATALOGO_ESPERADO.some((fonte) => fonte.slug === slug) &&
+      naoEncontradaEstrita(resultado.corpo, slug)
+    ) {
+      return { estado: "nao_encontrada" };
+    }
+    return { estado: "indisponivel" };
+  },
+);
+
+/** Rota da ficha só de slug já validado no catálogo conferido. */
+export function rotaDaFonte(fonte: FonteResumo): string {
+  return `/fontes/${encodeURIComponent(fonte.slug)}`;
 }
 
 export const buscarFontes = cache(async (): Promise<ResultadoFontes> => {
