@@ -43,6 +43,12 @@ const paginasPublicas = [
     texto:
       "Política de correções, contestação e direito de resposta, e o estado do canal de contestação.",
   },
+  {
+    href: "/piloto",
+    titulo: "Piloto territorial",
+    texto:
+      "Recorte do piloto na região imediata de Piracicaba segundo o IBGE, municípios, fonte oficial e indicador de cobertura ainda desconhecido.",
+  },
 ] as const;
 
 export default function Home() {
@@ -58,8 +64,9 @@ export default function Home() {
         </h1>
         <p className="text-lg text-neutral-700">
           Esta é a base técnica da Etapa 1, ainda sem funcionalidade de
-          negócio. Nenhum dado é publicado nesta base ainda, não há busca,
-          login nem coleta ativa aqui.
+          negócio. O único dado publicado nesta base é o recorte territorial
+          do piloto, com a fonte oficial ao lado e o indicador de cobertura
+          ainda desconhecido. Não há busca, login nem coleta ativa aqui.
         </p>
       </header>
 
