@@ -15,7 +15,7 @@ def test_health_retorna_ok_com_servico_e_versao() -> None:
     }
 
 
-def test_rotas_da_aplicacao_sao_saude_e_fontes_publicas() -> None:
+def test_rotas_da_aplicacao_sao_saude_fontes_e_entes_publicos() -> None:
     app = create_app()
     rotas = {
         route.path
@@ -27,6 +27,8 @@ def test_rotas_da_aplicacao_sao_saude_e_fontes_publicas() -> None:
         "/fontes",
         "/fontes/{slug}",
         "/fontes/{slug}/rotulo",
+        "/entes",
+        "/entes/{codigo}",
     }
 
 

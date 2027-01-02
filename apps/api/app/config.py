@@ -10,6 +10,9 @@ class Settings:
     version: str = "0.1.0"
     host: str = "127.0.0.1"
     port: int = 8000
+    # Caminho do artefato normalizado de entes produzido pela ingestão.
+    # Sem caminho, /entes declara o dado indisponível em vez de inventar.
+    entes_dataset_path: str | None = None
 
 
 def load_settings() -> Settings:
@@ -18,4 +21,5 @@ def load_settings() -> Settings:
         version=os.environ.get("VERITASBR_API_VERSION", "0.1.0"),
         host=os.environ.get("VERITASBR_API_HOST", "127.0.0.1"),
         port=int(os.environ.get("VERITASBR_API_PORT", "8000")),
+        entes_dataset_path=os.environ.get("VERITASBR_ENTES_DATASET_PATH") or None,
     )
