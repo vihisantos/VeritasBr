@@ -6,6 +6,7 @@ import {
   Referencias,
   Secao,
 } from "../_components/pagina-publica";
+import { FormularioContestacao } from "./_components/formulario-contestacao";
 
 export const metadata: Metadata = {
   title: "Correções | Veritas Brasil",
@@ -120,16 +121,18 @@ export default function Correcoes() {
         </p>
       </Secao>
 
-      <Secao id="canal" titulo="Canal de contestação, ainda não publicado">
+      <Secao id="canal" titulo="Preparar uma contestação, canal de envio ainda não provisionado">
         <p>
-          Sendo direto: o canal público de contestação ainda não está
-          publicado nesta base, que também ainda não publica dado nenhum, e
-          nenhum endereço de contato é inventado aqui. Publicar o canal, com
-          confirmação de recebimento e protocolo conforme o fluxo acima, é
-          trabalho seguinte nomeado, antes de conteúdo contestável entrar no
-          ar nesta base. Até lá, esta página vale como a política documentada,
-          não como um formulário funcionando.
+          Sendo direto: o canal público de envio da contestação ainda não
+          está provisionado nesta base, e nenhum endereço de contato é
+          inventado aqui. Publicar o canal, com confirmação de recebimento e
+          protocolo conforme o fluxo acima, segue trabalho seguinte nomeado,
+          antes de conteúdo contestável entrar no ar nesta base. O que esta
+          página já faz é ajudar a preparar o pedido de forma estruturada,
+          gerando um texto pronto para copiar, sem enviar nem armazenar
+          nada.
         </p>
+        <FormularioContestacao />
       </Secao>
 
       <Referencias
