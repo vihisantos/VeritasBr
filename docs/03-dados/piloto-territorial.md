@@ -205,6 +205,30 @@ não conta como presente, fica nomeado como defeito e como faltante.
 Município nacional fora do recorte não é inesperado, está fora do
 escopo da medição.
 
+Endurecimento da proveniência no mesmo corte, antes de qualquer
+exposição do indicador: proveniência conferida por forma não basta.
+As URLs da coleta têm de ser exatamente os dois endpoints oficiais do
+loader da #11, cada SHA-256 amarrado à sua URL, a data de coleta um
+instante ISO 8601 parseável com fuso, e relatório de qualidade
+presente no artefato precisa estar aprovado e coerente com a mesma
+coleta, fonte, instante e hashes, reprovado recusa a medição mesmo
+com a validação aprovada. Resumo de execução íntegro só aceita os
+artefatos brutos oficiais vinculados, data de coleta registrada,
+etapa final de carga e `publishable` falso, como o pipeline da #13
+grava. Catálogo passado por parâmetro traz exatamente os slugs
+registrados, sem remover nem acrescentar entrada, não promove fonte
+a aprovada nem muda o tipo de entrada registrada, porque remover
+fonte não aprovada encolheria o denominador e venderia cobertura
+parcial como completa; só rebaixamento conservador de status segue
+aceito, e aprovação é mudança editorial revisada no catálogo da
+#12. O motivo do `unknown` da ingestão é
+derivado da cadência registrada e do estado declarado de agendamento
+e banco, sem texto fixo envelhecendo quando a #13 avançar, e mesmo
+sem pendência o indicador segue `unknown` até as coletas esperadas no
+período serem fornecidas. Nada disso expõe indicador novo, a página
+`/piloto` segue em `unknown` até o follow-up
+`indicador-junto-do-conteudo`.
+
 A medição foi executada de verdade em 02/01/2027
 (America/Sao_Paulo) contra a fonte oficial ao vivo, rodando o pipeline
 da #13 sobre `ibge-localidades` e medindo o artefato produzido:
@@ -266,7 +290,9 @@ ar e não fecha a issue #15:
   conteúdo inventado.
 - **`indicador-junto-do-conteudo`:** publicar o indicador calculado
   junto de cada conteúdo do piloto, com faltantes nomeados, ligando o
-  módulo puro a uma rota ou à página quando houver dado medido.
+  módulo puro a uma rota ou à página quando houver dado medido. A
+  proveniência da medição já foi endurecida e vinculada antes dessa
+  exposição, ver seção da medição do numerador.
 - **`medicao-do-numerador`:** entregue no corte de 02/01/2027, ver
   seção própria acima. Resta provisionar o artefato medido no
   ambiente servido e repetir a medição a cada coleta nova, sem
