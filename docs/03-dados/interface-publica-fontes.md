@@ -3,9 +3,11 @@
 Este corte expõe o catálogo de fontes já mergeado
 (`apps/api/app/catalog`, ver
 `docs/03-dados/catalogo-fontes-proveniencia.md`) por endpoints públicos
-somente leitura da API. Ele não fecha a issue #12: a página pública de
-fontes consumir estes endpoints e o rótulo junto de cada dado publicado
-seguem como trabalho restante.
+somente leitura da API. Ele não fecha a issue #12: o rótulo junto de
+cada dado publicado e o vínculo fino entre dado, coleta e fonte
+seguem como trabalho restante. A página pública de fontes passou a
+consumir estes endpoints em corte posterior, ver a seção própria
+abaixo.
 
 ## Endpoints
 
@@ -59,5 +61,34 @@ vocabulário controlado, e cobertura desconhecida não carrega contagem.
   coleta, hash ou transformação.
 - Não há paginação, filtro nem busca, o catálogo deste corte tem 14
   entradas e a lista inteira cabe numa resposta.
+
+## Página pública de fontes, corte posterior da #12
+
+A rota `/fontes` de `apps/web` consome no servidor `GET /fontes` e
+`GET /fontes/ibge-localidades/rotulo` da API própria, pela mesma
+`VERITASBR_API_BASE_URL` de servidor das páginas de ente e da busca,
+sem segredo no navegador. A resposta só é exibida se conferir campo a
+campo com o catálogo conhecido deste corte, as 14 entradas na ordem
+do catálogo, só IBGE Localidades aprovada com cobertura parcial
+5.570 de 5.571 municípios e Brasília como exclusão nomeada, os
+conjuntos do TSE inventariados e não aprovados explícitos, as demais
+entradas do IBGE pendentes de avaliação, URL oficial ou motivo de
+ausência como estão e atribuição pública de catálogo só na aprovada.
+O rótulo da aprovada precisa declarar
+`published_data_label_available` falso com o motivo de proveniência,
+atribuição de catálogo nunca é apresentada como rótulo de dado
+publicado. Campo extra, desvio de status, cobertura completa falsa,
+redirect, corpo acima do teto ou mensagem de erro da API recusam o
+conjunto inteiro como indisponível, sem republicar mensagem interna.
+
+Sem API configurada neste ambiente, ou com resposta fora do contrato,
+a página mantém a política de fontes e o inventário documental como
+registro do projeto e declara o catálogo ao vivo indisponível, sem
+exibir status de fonte de memória. O inventário documental é mais
+amplo que o catálogo servido e não define status. Quando o catálogo
+mudar de forma legítima, a forma conhecida do cliente web atualiza no
+mesmo movimento, senão a página mostra indisponível em vez de exibir
+status não conferido. Registro das páginas públicas em
+`docs/04-tecnologia/paginas-publicas-metodologia-fontes-correcoes.md`.
 - A API segue sem documentação interativa nem OpenAPI, conforme a
   ADR 0008, e sem autenticação, por só servir dado público do catálogo.
