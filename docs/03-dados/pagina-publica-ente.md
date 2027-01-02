@@ -9,7 +9,19 @@ API pública de entes já existente (`GET /entes/{codigo}`, ver
 `api-publica-entes.md`).
 
 - `/entes`, entrada pelo código IBGE, com formulário de código e a
-  cobertura declarada. Busca por nome ainda não existe.
+  cobertura declarada.
+- `/busca`, busca pública de entes por nome ou código IBGE, issue
+  #14, formulário GET sem depender de JavaScript, consultando no
+  servidor a lista `GET /entes` já existente, sem provedor novo, sem
+  ranking e sem pontuação, ordem do cadastro, teto de 50 resultados
+  exibidos com o total dito. A lista inteira é validada antes do
+  filtro, proveniência, cobertura parcial 5.570 de 5.571 com Brasília
+  nomeada e hierarquia do conjunto, e as páginas da lista podem vir
+  do cache do servidor por até uma hora, declarado na tela. Termo
+  inválido ou curto não chama a API, sem resultado no cadastro
+  servido não afirma inexistência na fonte, exclusão nomeada
+  correspondente ao termo é dita como exclusão e sem API configurada
+  a busca mostra dado indisponível.
 - `/entes/[codigo]`, página do ente por código IBGE de unidade
   federativa (2 dígitos) ou de município (7 dígitos), e
   `/entes/uniao` para a União, que não tem código IBGE e nenhum é
@@ -29,8 +41,8 @@ sha256 do conteúdo coletado.
 A URL base da API vem só da variável de ambiente de servidor
 `VERITASBR_API_BASE_URL`, documentada em `apps/web/.env.example`, sem
 valor padrão, sem URL de produção inventada e sem segredo no
-frontend. A busca é feita no servidor, sem cache, com limite de
-tempo, sem seguir redirect e com teto de tamanho da resposta. A
+frontend. A consulta de detalhe do ente é feita no servidor, sem
+cache, com limite de tempo, sem seguir redirect e com teto de tamanho da resposta. A
 resposta só é exibida se conferir campo a campo com a forma conhecida
 do contrato, fonte IBGE Localidades com as URLs oficiais exatas,
 hashes sha256 dos dois endpoints, coleta plausível e não futura,
@@ -70,7 +82,8 @@ follow-up nomeado abaixo.
 - Provisionar a API e o artefato de entes no ambiente servido e
   configurar `VERITASBR_API_BASE_URL` lá. Sem isso, a página mostra
   dado indisponível, que é o comportamento honesto esperado.
-- Busca por nome de ente, com os mesmos critérios para todos.
+- Busca sobre dados ingeridos além do cadastro de entes e canal de
+  contestação, restante da issue #14, a #14 segue aberta.
 - Vigência histórica, regiões e supersessão, que a fonte atual não
   informa.
 - Status HTTP próprio nos estados 404 e 422 renderizados, sem perder

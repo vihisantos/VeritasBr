@@ -782,9 +782,371 @@ export const ROTULO_TIPO: Record<TipoEnte, string> = {
 
 /** Rota só de código já validado, com encode por defesa em profundidade. */
 export function rotaDoEnte(ente: EnteResumo): string | null {
-  const conferido = resumoEstrito(ente);
+  // Só os campos do resumo entram na conferência, campos extras de
+  // quem chama, como a sigla da UF do resultado de busca, não vazam.
+  const conferido = resumoEstrito({
+    type_code: ente.type_code,
+    official_name: ente.official_name,
+    short_name: ente.short_name,
+    ibge_code: ente.ibge_code,
+  });
   if (conferido === null) return null;
   if (conferido.type_code === "union") return `/entes/${ALIAS_UNIAO}`;
   if (conferido.ibge_code === null) return null;
   return `/entes/${encodeURIComponent(conferido.ibge_code)}`;
 }
+
+/**
+ * Busca pública de entes por nome ou código, issue #14, sobre a lista
+ * já existente GET /entes da API própria, sem provedor novo e sem
+ * fornecedor novo. A API não tem filtro por nome, então a busca lê a
+ * lista paginada inteira no servidor, valida proveniência, cobertura
+ * e hierarquia do conjunto inteiro na mesma forma estrita do detalhe
+ * e só então filtra pelo termo, com os mesmos critérios para todos os
+ * entes. Sem ranking e sem pontuação, a ordem é a do cadastro servido.
+ *
+ * As páginas da lista podem vir do cache de dados do servidor por até
+ * uma hora, para uma busca não virar dezenas de chamadas repetidas à
+ * API própria. A página de cada ente continua conferindo ao vivo, sem
+ * cache, e a proveniência exibida na busca é a da coleta validada.
+ */
+
+export interface EnteResultadoBusca extends EnteResumo {
+  /** Sigla da UF do ente, derivada do código validado, nula na União. */
+  sigla_uf: string | null;
+}
+
+export type ResultadoBuscaEntes =
+  | {
+      estado: "ok";
+      resultados: EnteResultadoBusca[];
+      totalResultados: number;
+      /** Exclusão nomeada que corresponde ao termo, como Brasília. */
+      excluidoCorrespondente: ExcluidoNomeado | null;
+      proveniencia: Proveniencia;
+      cobertura: Cobertura;
+    }
+  | { estado: "nao_configurada" }
+  | { estado: "indisponivel" }
+  | { estado: "termo_invalido" };
+
+/** Teto de resultados exibidos, o total encontrado é sempre dito. */
+export const LIMITE_RESULTADOS_BUSCA = 50;
+
+const TOTAL_ENTES_ESPERADO = 5598;
+const TAMANHO_PAGINA_LISTA = 200;
+const TOTAL_PAGINAS_LISTA = Math.ceil(
+  TOTAL_ENTES_ESPERADO / TAMANHO_PAGINA_LISTA,
+);
+const PAGINAS_EM_PARALELO = 6;
+const PRAZO_BUSCA_MS = 20000;
+const TERMO_MINIMO = 3;
+const TERMO_MAXIMO = 80;
+
+/** Minúsculas sem acento e espaços colapsados, para comparar nomes. */
+export function normalizarTextoBusca(texto: string): string {
+  return texto
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
+ * Termo aceito, nome com pelo menos 3 caracteres de letras, números,
+ * espaço, hífen, apóstrofo ou ponto, ou código IBGE exato de 2 ou 7
+ * dígitos. Fora disso é termo inválido e a API nem é chamada.
+ */
+export function termoBuscaValido(termoBruto: string): boolean {
+  const termo = termoBruto.trim();
+  if (/^\d{2}$/.test(termo) || /^\d{7}$/.test(termo)) return true;
+  if (termo.length < TERMO_MINIMO || termo.length > TERMO_MAXIMO) {
+    return false;
+  }
+  if (!/^[\p{L}\p{N} .'-]+$/u.test(termo)) return false;
+  return normalizarTextoBusca(termo).length >= TERMO_MINIMO;
+}
+
+interface ItemLista {
+  id: string;
+  parent_id: string | null;
+  resumo: EnteResumo;
+}
+
+interface PaginaLista {
+  itens: ItemLista[];
+  proveniencia: Proveniencia;
+  cobertura: Cobertura;
+}
+
+/**
+ * Página da lista só na forma conhecida do contrato, total, paginação,
+ * filtros vazios e itens com chaves exatas. Qualquer desvio recusa a
+ * busca inteira como indisponível.
+ */
+function paginaListaEstrita(
+  valor: unknown,
+  paginaPedida: number,
+): PaginaLista | null {
+  const raiz = registro(valor);
+  if (raiz === null) return null;
+  if (
+    !chavesExatas(raiz, [
+      "total",
+      "pagina",
+      "por_pagina",
+      "total_paginas",
+      "filters",
+      "items",
+      "dataset",
+    ])
+  ) {
+    return null;
+  }
+  if (
+    raiz.total !== TOTAL_ENTES_ESPERADO ||
+    raiz.pagina !== paginaPedida ||
+    raiz.por_pagina !== TAMANHO_PAGINA_LISTA ||
+    raiz.total_paginas !== TOTAL_PAGINAS_LISTA
+  ) {
+    return null;
+  }
+  const filtros = registro(raiz.filters);
+  if (
+    filtros === null ||
+    !chavesExatas(filtros, ["tipo", "uf"]) ||
+    filtros.tipo !== null ||
+    filtros.uf !== null
+  ) {
+    return null;
+  }
+  const esperadoNaPagina =
+    paginaPedida < TOTAL_PAGINAS_LISTA
+      ? TAMANHO_PAGINA_LISTA
+      : TOTAL_ENTES_ESPERADO - TAMANHO_PAGINA_LISTA * (TOTAL_PAGINAS_LISTA - 1);
+  if (!Array.isArray(raiz.items) || raiz.items.length !== esperadoNaPagina) {
+    return null;
+  }
+  const dataset = datasetEstrito(raiz.dataset);
+  if (dataset === null) return null;
+  const itens: ItemLista[] = [];
+  for (const bruto of raiz.items) {
+    const item = registro(bruto);
+    if (item === null) return null;
+    if (
+      !chavesExatas(item, [
+        "id",
+        "type_code",
+        "official_name",
+        "short_name",
+        "ibge_code",
+        "parent_id",
+      ])
+    ) {
+      return null;
+    }
+    const id = textoLimitado(item.id, LIMITE_ID);
+    if (id === null) return null;
+    const parentId =
+      item.parent_id === null ? null : textoLimitado(item.parent_id, LIMITE_ID);
+    if (item.parent_id !== null && parentId === null) return null;
+    const resumo = resumoEstrito(item);
+    if (resumo === null) return null;
+    itens.push({ id, parent_id: parentId, resumo });
+  }
+  return { itens, ...dataset };
+}
+
+async function buscarPaginaLista(
+  base: string,
+  pagina: number,
+  prazoFinal: number,
+): Promise<PaginaLista | null> {
+  const restante = prazoFinal - Date.now();
+  if (restante <= 0) return null;
+  let resposta: Response;
+  try {
+    resposta = await fetch(
+      `${base}/entes?pagina=${pagina}&por_pagina=${TAMANHO_PAGINA_LISTA}`,
+      {
+        headers: { accept: "application/json" },
+        next: { revalidate: 3600 },
+        redirect: "error",
+        signal: AbortSignal.timeout(Math.min(8000, restante)),
+      },
+    );
+  } catch {
+    return null;
+  }
+  if (resposta.status !== 200) {
+    await resposta.body?.cancel().catch(() => undefined);
+    return null;
+  }
+  const tipoConteudo = resposta.headers.get("content-type") ?? "";
+  if (!tipoConteudo.toLowerCase().startsWith("application/json")) {
+    await resposta.body?.cancel().catch(() => undefined);
+    return null;
+  }
+  let corpo: unknown;
+  try {
+    corpo = await lerCorpoLimitado(resposta);
+  } catch {
+    return null;
+  }
+  if (corpo === null) return null;
+  return paginaListaEstrita(corpo, pagina);
+}
+
+/**
+ * Conjunto inteiro conferido, contagens por tipo iguais às da
+ * cobertura validada, ids e códigos únicos, pai de cada ente coerente
+ * com o tipo e com o prefixo do código. Município órfão, pai trocado
+ * ou duplicado recusa a busca inteira.
+ */
+function conjuntoListaValido(itens: ItemLista[]): boolean {
+  if (itens.length !== TOTAL_ENTES_ESPERADO) return false;
+  const porId = new Map<string, ItemLista>();
+  const codigos = new Set<string>();
+  const contagens: Record<TipoEnte, number> = {
+    union: 0,
+    state: 0,
+    federal_district: 0,
+    municipality: 0,
+  };
+  for (const item of itens) {
+    if (porId.has(item.id)) return false;
+    porId.set(item.id, item);
+    contagens[item.resumo.type_code] += 1;
+    const codigo = item.resumo.ibge_code;
+    if (codigo !== null) {
+      if (codigos.has(codigo)) return false;
+      codigos.add(codigo);
+    }
+  }
+  if (
+    contagens.union !== 1 ||
+    contagens.state !== 26 ||
+    contagens.federal_district !== 1 ||
+    contagens.municipality !== 5570
+  ) {
+    return false;
+  }
+  const uniao = itens.find((item) => item.resumo.type_code === "union");
+  if (uniao === undefined || uniao.parent_id !== null) return false;
+  for (const item of itens) {
+    const { type_code: tipo, ibge_code: codigo } = item.resumo;
+    if (tipo === "union") continue;
+    if (item.parent_id === null) return false;
+    const pai = porId.get(item.parent_id);
+    if (pai === undefined) return false;
+    if (tipo === "state" || tipo === "federal_district") {
+      if (pai.resumo.type_code !== "union") return false;
+    } else {
+      if (codigo === null) return false;
+      if (
+        pai.resumo.type_code !== "state" ||
+        pai.resumo.ibge_code !== codigo.slice(0, 2)
+      ) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+export const buscarEntesPorTermo = cache(
+  async (termoBruto: string): Promise<ResultadoBuscaEntes> => {
+    const termo = termoBruto.trim();
+    if (!termoBuscaValido(termo)) return { estado: "termo_invalido" };
+    const base = baseDaApi();
+    if (base === null) return { estado: "nao_configurada" };
+
+    const prazoFinal = Date.now() + PRAZO_BUSCA_MS;
+    const primeira = await buscarPaginaLista(base, 1, prazoFinal);
+    if (primeira === null) return { estado: "indisponivel" };
+
+    const paginas: PaginaLista[] = [primeira];
+    for (
+      let inicio = 2;
+      inicio <= TOTAL_PAGINAS_LISTA;
+      inicio += PAGINAS_EM_PARALELO
+    ) {
+      const numeros = Array.from(
+        {
+          length: Math.min(
+            PAGINAS_EM_PARALELO,
+            TOTAL_PAGINAS_LISTA - inicio + 1,
+          ),
+        },
+        (_, indice) => inicio + indice,
+      );
+      const lote = await Promise.all(
+        numeros.map((numero) => buscarPaginaLista(base, numero, prazoFinal)),
+      );
+      for (const pagina of lote) {
+        if (pagina === null) return { estado: "indisponivel" };
+        paginas.push(pagina);
+      }
+    }
+
+    // Proveniência e cobertura idênticas em todas as páginas, a busca
+    // não mistura coletas nem coberturas diferentes.
+    const referencia = JSON.stringify({
+      p: primeira.proveniencia,
+      c: primeira.cobertura,
+    });
+    for (const pagina of paginas) {
+      if (
+        JSON.stringify({ p: pagina.proveniencia, c: pagina.cobertura }) !==
+        referencia
+      ) {
+        return { estado: "indisponivel" };
+      }
+    }
+
+    const itens = paginas.flatMap((pagina) => pagina.itens);
+    if (!conjuntoListaValido(itens)) return { estado: "indisponivel" };
+
+    const termoNormalizado = normalizarTextoBusca(termo);
+    const ehCodigo = /^\d{2}$/.test(termo) || /^\d{7}$/.test(termo);
+    const correspondentes = itens.filter((item) =>
+      ehCodigo
+        ? item.resumo.ibge_code === termo
+        : normalizarTextoBusca(item.resumo.official_name).includes(
+            termoNormalizado,
+          ),
+    );
+
+    // Exclusão nomeada correspondente ao termo é dita como exclusão,
+    // nunca como resultado nem como ausência silenciosa. Brasília não
+    // é município e o ente distrital é o Distrito Federal.
+    const excluidoCorrespondente =
+      primeira.cobertura.excluded.find(
+        (excluido) =>
+          excluido.ibge_code === termo ||
+          (!ehCodigo &&
+            normalizarTextoBusca(excluido.name).includes(termoNormalizado)),
+      ) ?? null;
+
+    const resultados = correspondentes
+      .slice(0, LIMITE_RESULTADOS_BUSCA)
+      .map((item) => {
+        const codigo = item.resumo.ibge_code;
+        const siglaUf =
+          codigo === null
+            ? null
+            : (UF_POR_CODIGO[codigo.slice(0, 2)]?.sigla ?? null);
+        return { ...item.resumo, sigla_uf: siglaUf };
+      });
+
+    return {
+      estado: "ok",
+      resultados,
+      totalResultados: correspondentes.length,
+      excluidoCorrespondente,
+      proveniencia: primeira.proveniencia,
+      cobertura: primeira.cobertura,
+    };
+  },
+);

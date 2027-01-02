@@ -1,16 +1,21 @@
 # Veritas Brasil, web
 
 Esqueleto web da Etapa 1, Next.js com App Router, TypeScript strict e
-Tailwind CSS. Sem funcionalidade de negócio, sem busca, sem login, sem
-fonte externa e sem telemetria ou rastreamento de leitor.
+Tailwind CSS. Sem login, sem fonte externa direta e sem telemetria ou
+rastreamento de leitor.
 
 Rotas públicas estáticas, issue #14: `/` (início), `/metodologia`,
 `/fontes` e `/correcoes`, resumindo os documentos do repositório sem
 criar regra nova. Registro em
 `docs/04-tecnologia/paginas-publicas-metodologia-fontes-correcoes.md`.
-A interface de pesquisa segue como follow-up dependente de dado
-ingerido publicado e do provedor da ADR 0005, sem campo de pesquisa
-decorativo.
+
+Busca pública de entes, issue #14: `/busca`, formulário GET que
+funciona sem JavaScript, consultando no servidor a lista `GET /entes`
+da API pública de entes já existente, sem provedor novo, sem ranking e
+sem pontuação, com proveniência e cobertura parcial 5.570 de 5.571 com
+Brasília nomeada ao lado do resultado. Sem API configurada, a busca
+mostra dado indisponível. Busca sobre dados ingeridos além do
+cadastro e canal de contestação seguem follow-ups da #14.
 
 Rota pública estática, issue #15: `/piloto`, recorte territorial do
 piloto na região imediata de Piracicaba segundo a API de Localidades

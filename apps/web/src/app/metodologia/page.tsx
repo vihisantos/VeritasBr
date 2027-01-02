@@ -147,22 +147,29 @@ export default function Metodologia() {
         </p>
       </Secao>
 
-      <Secao id="busca" titulo="Busca, ainda não nesta base">
+      <Secao id="busca" titulo="Busca de entes, sem ranking">
         <p>
-          Não há busca nesta base e nenhum campo de pesquisa decorativo é
-          exibido. A ADR 0005, aprovada em 01/01/2027, define a direção: busca
-          textual no próprio banco relacional quando ele for aprovado para
-          produção, com navegação e listas como modo atual e degradado, e
-          motor dedicado só com gatilho medido e comparação verificada
-          aprovada. Índice de busca, quando existir, deriva só da camada
-          pública aprovada, e resultado vazio significará nenhum resultado no
-          recorte indexado, nunca inexistência na fonte oficial.
+          A busca pública de entes por nome ou código IBGE fica em{" "}
+          <Link href="/busca" className="font-medium text-emerald-900 underline decoration-emerald-700 underline-offset-4 hover:bg-emerald-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800">
+            Busca
+          </Link>{" "}
+          e consulta no servidor o cadastro servido pela API pública de
+          entes, sem provedor novo e sem campo decorativo. Não há
+          ranking nem pontuação, os resultados seguem a ordem do
+          cadastro, com os mesmos critérios para todos os entes, e a
+          cobertura parcial é declarada ao lado do resultado.
         </p>
         <p>
-          A interface de pesquisa sobre entes e dados ingeridos é o restante
-          da issue #14 e depende de dado ingerido publicado e do provedor
-          conforme a ADR 0005. Até lá, a descoberta nesta base é a navegação
-          entre as páginas públicas.
+          Resultado vazio significa nenhum ente correspondente no
+          cadastro servido, nunca inexistência na fonte oficial, e
+          exclusão nomeada correspondente ao termo, como Brasília, é
+          dita como exclusão. A ADR 0005, aprovada em 01/01/2027, segue
+          definindo a direção para busca textual ampla, no próprio
+          banco relacional quando ele for aprovado para produção, com
+          motor dedicado só com gatilho medido e comparação verificada
+          aprovada. Busca sobre dados ingeridos além do cadastro de
+          entes e o canal de contestação seguem como restante da issue
+          #14.
         </p>
       </Secao>
 

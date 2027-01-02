@@ -2,8 +2,10 @@
 
 Corte parcial e honesto da issue #14, busca e páginas de metodologia.
 Este documento registra as rotas entregues, a fonte do conteúdo e os
-follow-ups nomeados. **Não fecha a #14**: a interface de pesquisa sobre
-entes e dados ingeridos continua pendente, ver follow-ups.
+follow-ups nomeados. **Não fecha a #14**: a busca pública de entes
+entrou em corte posterior sobre a API de entes, ver a seção própria
+abaixo, e busca sobre dados ingeridos além do cadastro e o canal de
+contestação continuam pendentes.
 
 ## Rotas entregues em `apps/web`
 
@@ -46,12 +48,11 @@ Decisões de honestidade:
   histórica desconhecida, conforme `docs/03-dados/cadastro-entes-federativos.md`.
   Nada é apresentado como dado publicado nesta base, que segue sem
   publicar dado nenhum.
-- **Nenhuma busca fingida.** Não há campo de pesquisa. A página de
-  metodologia declara que a busca depende de dado ingerido publicado e
-  do provedor conforme a ADR 0005, aprovada em 01/01/2027: busca textual
-  no banco relacional quando ele for aprovado para produção, navegação e
-  listas como modo atual e degradado, motor dedicado só com gatilho
-  medido e comparação aprovada.
+- **Nenhuma busca fingida.** O campo de pesquisa só entrou quando
+  passou a consultar dado real servido, a busca de entes abaixo. Busca
+  textual ampla segue conforme a ADR 0005, aprovada em 01/01/2027, no
+  banco relacional quando ele for aprovado para produção, com motor
+  dedicado só com gatilho medido e comparação aprovada.
 - **Canal de contestação não inventado.** A página de correções declara
   que o canal público ainda não está publicado nesta base e não exibe
   endereço de contato nenhum.
@@ -59,12 +60,32 @@ Decisões de honestidade:
   resposta** aparecem como nos documentos citados, sem placar, ranking
   nem conclusão nova.
 
+## Busca pública de entes, corte posterior da #14
+
+Rota `/busca` em `apps/web`, formulário GET que funciona sem
+JavaScript, consultando no servidor a lista já existente `GET /entes`
+da API pública de entes, sem provedor novo e sem fornecedor novo. A
+API não tem filtro por nome, então a busca lê a lista paginada
+inteira, valida proveniência, cobertura parcial 5.570 de 5.571 com
+Brasília nomeada e hierarquia do conjunto inteiro na mesma forma
+estrita da página de ente, e só então filtra pelo termo, nome com ou
+sem acento ou código IBGE exato, mesmos critérios para todos, sem
+ranking e sem pontuação, ordem do cadastro, teto de 50 resultados
+exibidos com o total dito. As páginas da lista podem vir do cache do
+servidor por até uma hora, declarado na tela, e a página de cada ente
+confere ao vivo. Estados honestos, termo inválido ou curto sem chamar
+a API, sem resultado no cadastro servido sem afirmar inexistência na
+fonte, exclusão nomeada correspondente ao termo dita como exclusão e
+dado indisponível sem API configurada ou com resposta fora do
+contrato, sem resultado inventado. Registro também em
+`docs/03-dados/pagina-publica-ente.md`.
+
 ## Follow-ups nomeados, o restante da #14
 
-1. **Interface de pesquisa** sobre entes e dados ingeridos, acessível e
-   rápida no celular, quando houver camada pública aprovada e provedor
-   conforme a ADR 0005, com cobertura declarada na tela, resultado vazio
-   honesto e expurgo testado de correção e restrição.
+1. **Busca sobre dados ingeridos além do cadastro de entes**, acessível
+   e rápida no celular, quando houver camada pública aprovada e
+   provedor conforme a ADR 0005, com cobertura declarada na tela,
+   resultado vazio honesto e expurgo testado de correção e restrição.
 2. **Canal público de contestação** publicado, com confirmação de
    recebimento e protocolo, antes de conteúdo contestável entrar no ar
    nesta base, conforme o fluxo do VB-DOC-006.
