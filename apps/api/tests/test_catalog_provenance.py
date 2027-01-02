@@ -3,7 +3,7 @@
 import re
 import unittest
 from dataclasses import replace
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from uuid import NAMESPACE_URL, uuid4, uuid5
 
@@ -24,7 +24,7 @@ from app.catalog import (
     validate_provenance,
 )
 
-NOW = datetime(2027, 1, 1, 18, 0, tzinfo=timezone.utc)
+NOW = datetime(2027, 1, 1, 18, 0, tzinfo=UTC)
 HASH = "a" * 64
 
 
@@ -406,7 +406,7 @@ def _parse_inserts(sql):
                 i += 1
             values.append(current.strip())
             parsed = {}
-            for column, raw in zip(columns, values):
+            for column, raw in zip(columns, values, strict=False):
                 if raw == "NULL":
                     parsed[column] = None
                 elif raw == "now()":
