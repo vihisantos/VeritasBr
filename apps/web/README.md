@@ -12,6 +12,15 @@ A interface de pesquisa segue como follow-up dependente de dado
 ingerido publicado e do provedor da ADR 0005, sem campo de pesquisa
 decorativo.
 
+Rota pública estática, issue #15: `/piloto`, recorte territorial do
+piloto na região imediata de Piracicaba segundo a API de Localidades
+do IBGE, retrato datado conferido ao vivo em 01/01/2027, com os 11
+municípios, a fonte oficial e o indicador de cobertura em estado
+desconhecido, sem percentual enquanto o numerador não for medido.
+Registro em `docs/03-dados/piloto-territorial.md`. A página não
+consulta fonte externa em tempo de execução, exibe o retrato datado e
+declara isso.
+
 ## Como rodar localmente
 
 Pré-requisito, Node.js 22 ou superior.
@@ -23,7 +32,8 @@ npm run dev
 ```
 
 A página inicial fica em http://localhost:3000 e declara que é um
-esqueleto em construção, sem dado publicado nesta base ainda.
+esqueleto em construção, com o recorte do piloto como único dado
+publicado nesta base.
 
 ## Verificações
 

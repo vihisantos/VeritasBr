@@ -150,15 +150,51 @@ tamanho, partido ou governo.
   por município do piloto não existe e o indicador ainda não é
   publicado junto de conteúdo nenhum, indicador `unknown`. Por ser
   complementar, isso não rebaixa os tipos principais, mas o piloto não
-  se declara completo nem no ar enquanto faltar.
+  se declara completo nem no ar enquanto faltar. A página pública do
+  recorte, `/piloto` em `apps/web`, entrou em corte posterior da #15,
+  ver seção própria abaixo, sem mudar este estado, o indicador segue
+  `unknown` e página por município segue faltando.
+
+## Página pública do recorte, corte da #15 em 01/01/2027
+
+A rota pública estática `/piloto` em `apps/web` apresenta o recorte
+deste documento, região imediata de Piracicaba `350040`, intermediária
+`3510` Campinas, SP, os 11 municípios com código IBGE, as três URLs
+oficiais da fonte e a data do retrato, os critérios de cobertura e
+qualidade por tipo de registro resumidos com referência a este
+documento e o indicador de cobertura no estado honesto atual,
+`unknown` por tipo, numerador não medido e nenhum percentual exibido.
+A página exibe retrato datado, não consulta a fonte em tempo de
+execução, e declara isso. Não publica dado de orçamento, saúde,
+educação ou eleição, não compara nem ordena municípios e declara a
+ausência de página por município em vez de preenchê-la.
+
+Antes deste corte a composição foi reconferida ao vivo na API de
+Localidades do IBGE em 01/01/2027 (America/Sao_Paulo), HTTP 200 nas
+três URLs da seção do recorte, com o mesmo conjunto de 11 municípios,
+código e nome, do retrato. A resposta da lista de municípios teve o
+mesmo SHA-256 da conferência anterior,
+`6dfae7ae44f1f77648db29a54854763fc1fab36c1a64a39d748c59fa56ea0f5f`,
+ou seja, nenhuma divergência do retrato foi encontrada. Divergência
+futura para a publicação e atualiza retrato, página e este documento
+no mesmo corte.
+
+Este corte entrega a página do recorte e não fecha a issue #15, o
+piloto não entra no ar completo. Restam os follow-ups
+`medicao-do-numerador`, `indicador-junto-do-conteudo` com o indicador
+medido acompanhando cada conteúdo, `reconferencia-do-recorte`
+periódica e a página por município dentro de
+`pagina-publica-do-piloto`.
 
 ## Limitações declaradas e follow-ups nomeados
 
 Este corte define recorte, critérios e cálculo. Ele não põe o piloto no
 ar e não fecha a issue #15:
 
-- **`pagina-publica-do-piloto`:** página do recorte e por município em
-  `apps/web`, consumindo dado aprovado, sem conteúdo inventado.
+- **`pagina-publica-do-piloto`:** página do recorte entregue em
+  `/piloto` no corte de 01/01/2027, ver seção própria acima. Resta a
+  página por município em `apps/web`, consumindo dado aprovado, sem
+  conteúdo inventado.
 - **`indicador-junto-do-conteudo`:** publicar o indicador calculado
   junto de cada conteúdo do piloto, com faltantes nomeados, ligando o
   módulo puro a uma rota ou à página quando houver dado medido.
