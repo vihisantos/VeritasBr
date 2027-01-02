@@ -13,7 +13,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from urllib.parse import urlparse
 from uuid import UUID, uuid5
 
@@ -351,7 +351,7 @@ class ProvenanceRecord:
             value = getattr(self, field)
             if value is not None and value.tzinfo is None:
                 raise ValueError(f"{field} exige fuso horário (UTC)")
-        current = now or datetime.now(timezone.utc)
+        current = now or datetime.now(UTC)
         if current.tzinfo is None:
             raise ValueError("now exige fuso horário (UTC)")
         if self.collected_at > current:
@@ -425,7 +425,7 @@ def public_source_label(entry: CatalogEntry, record: ProvenanceRecord) -> dict:
         "source_url": entry.official_url,
         "artifact_url": record.artifact_url,
         "ingestion_run_id": str(record.ingestion_run_id),
-        "collected_at": record.collected_at.astimezone(timezone.utc).isoformat(),
+        "collected_at": record.collected_at.astimezone(UTC).isoformat(),
         "content_sha256": record.content_sha256,
         "transformation": (
             f"{record.transformation.name} {record.transformation.version}"
