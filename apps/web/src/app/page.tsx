@@ -29,7 +29,7 @@ const paginasPublicas = [
     href: "/metodologia",
     titulo: "Metodologia",
     texto:
-      "Como o conteúdo é classificado e apurado, e por que ainda não há busca nesta base.",
+      "Como o conteúdo é classificado e apurado, e como a busca de entes funciona nesta base.",
   },
   {
     href: "/fontes",
@@ -48,6 +48,12 @@ const paginasPublicas = [
     titulo: "Entes federativos",
     texto:
       "Página de cada ente por código IBGE, servida pela API pública de entes quando ela estiver configurada, com proveniência e cobertura parcial declarada.",
+  },
+  {
+    href: "/busca",
+    titulo: "Busca de entes",
+    texto:
+      "Busca pública de entes federativos por nome ou código IBGE, sem ranking, com fonte oficial e cobertura parcial declaradas.",
   },
   {
     href: "/piloto",
@@ -74,7 +80,8 @@ export default function Home() {
           do piloto, com a fonte oficial ao lado e o indicador de cobertura
           ainda desconhecido, e as páginas de entes federativos, que mostram
           dado indisponível enquanto a API de entes não estiver configurada
-          neste ambiente. Não há busca, login nem coleta ativa aqui.
+          neste ambiente, e a busca de entes por nome ou código segue a mesma
+          regra. Não há login nem coleta ativa aqui.
         </p>
       </header>
 

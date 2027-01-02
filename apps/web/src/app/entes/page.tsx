@@ -27,6 +27,17 @@ export default function PaginaEntes() {
         </p>
       </Secao>
 
+      <Secao id="buscar-ente" titulo="Buscar pelo nome">
+        <p>
+          Quem não sabe o código pode{" "}
+          <Link href="/busca" className={classeLinkEnte}>
+            buscar o ente pelo nome
+          </Link>
+          , com os mesmos critérios para todos, sem ranking e com a
+          cobertura parcial declarada ao lado do resultado.
+        </p>
+      </Secao>
+
       <Secao id="cobertura-entes" titulo="Cobertura declarada">
         <p>
           A cobertura do cadastro é parcial e é dita como parcial em cada
