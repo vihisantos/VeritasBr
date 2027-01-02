@@ -4,10 +4,20 @@ Esqueleto web da Etapa 1, Next.js com App Router, TypeScript strict e
 Tailwind CSS. Sem login, sem fonte externa direta e sem telemetria ou
 rastreamento de leitor.
 
-Rotas públicas estáticas, issue #14: `/` (início), `/metodologia`,
-`/fontes` e `/correcoes`, resumindo os documentos do repositório sem
-criar regra nova. Registro em
+Rotas públicas estáticas, issue #14: `/` (início), `/metodologia` e
+`/correcoes`, resumindo os documentos do repositório sem criar regra
+nova. Registro em
 `docs/04-tecnologia/paginas-publicas-metodologia-fontes-correcoes.md`.
+
+Catálogo público de fontes, issue #12: `/fontes` consome no servidor
+`GET /fontes` e o rótulo da fonte aprovada da API própria já
+existente, com validação estrita do catálogo conhecido, só IBGE
+Localidades aprovada com cobertura parcial 5.570 de 5.571 e Brasília
+nomeada, conjuntos do TSE inventariados e não aprovados explícitos e
+nenhum rótulo de dado publicado sem proveniência. Sem API configurada
+ou com resposta fora do contrato, a página mantém a política de
+fontes e declara o catálogo ao vivo indisponível, sem exibir status
+de memória. Registro em `docs/03-dados/interface-publica-fontes.md`.
 
 Busca pública de entes, issue #14: `/busca`, formulário GET que
 funciona sem JavaScript, consultando no servidor a lista `GET /entes`
@@ -55,8 +65,9 @@ npm run start
 
 - Leitura pública sem conta, conforme a ADR 0003. Não há área interna nem
   autenticação nesta base.
-- Sem banco nem serviço externo direto. A única chamada é à API
-  pública de entes, somente no servidor e somente quando
-  VERITASBR_API_BASE_URL estiver configurada, ver .env.example.
+- Sem banco nem serviço externo direto. As únicas chamadas são à API
+  pública própria, entes, busca e fontes, somente no servidor e
+  somente quando VERITASBR_API_BASE_URL estiver configurada, ver
+  .env.example.
 - Este esqueleto não está publicado. A produção atual segue na raiz do
   repositório e não foi tocada por esta entrega.

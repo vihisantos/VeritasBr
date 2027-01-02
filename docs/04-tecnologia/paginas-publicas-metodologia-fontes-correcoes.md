@@ -20,9 +20,12 @@ contestação continuam pendentes.
   seção ligando as três páginas. Nenhuma outra rota, layout ou estilo
   global foi tocado, e a raiz em produção segue intocada.
 
-São páginas estáticas, sem chamada a API, banco ou serviço externo, sem
-dependência nova, sem login e sem telemetria, na mesma linha do esqueleto
-da Etapa 1 (`esqueleto-etapa1.md`).
+Metodologia e correções são páginas estáticas, sem chamada a API,
+banco ou serviço externo, sem dependência nova, sem login e sem
+telemetria, na mesma linha do esqueleto da Etapa 1
+(`esqueleto-etapa1.md`). A página de fontes passou a consumir o
+catálogo da API própria em corte posterior da issue #12, ver a seção
+própria abaixo.
 
 ## Fonte do conteúdo, sem política nova
 
@@ -80,6 +83,19 @@ dado indisponível sem API configurada ou com resposta fora do
 contrato, sem resultado inventado. Registro também em
 `docs/03-dados/pagina-publica-ente.md`.
 
+## Catálogo de fontes servido, corte posterior da #12
+
+A rota `/fontes` consome no servidor `GET /fontes` e o rótulo da
+fonte aprovada da interface pública de fontes da issue #12, com
+validação estrita do catálogo conhecido, status real de cada entrada,
+só IBGE Localidades aprovada com cobertura parcial 5.570 de 5.571 e
+Brasília nomeada, conjuntos do TSE inventariados e não aprovados
+explícitos e nenhum rótulo de dado publicado sem proveniência com
+coleta registrada. Sem API configurada ou com resposta fora do
+contrato, a página mantém a política de fontes e declara o catálogo
+ao vivo indisponível, sem exibir status de memória. Registro completo
+em `docs/03-dados/interface-publica-fontes.md`.
+
 ## Follow-ups nomeados, o restante da #14
 
 1. **Busca sobre dados ingeridos além do cadastro de entes**, acessível
@@ -90,9 +106,10 @@ contrato, sem resultado inventado. Registro também em
    recebimento e protocolo, antes de conteúdo contestável entrar no ar
    nesta base, conforme o fluxo do VB-DOC-006.
 3. **Ligação do conteúdo publicado às páginas**: quando um registro for
-   publicado nesta base, ele aponta para metodologia, fontes e correções,
-   e a página de fontes passa a refletir o catálogo de fontes da issue
-   #12 em vez de só o inventário.
+   publicado nesta base, ele aponta para metodologia, fontes e correções.
+   A página de fontes já reflete o catálogo de fontes da issue #12
+   servido pela API própria, além do inventário documental, ver a seção
+   abaixo.
 4. **Revisão dos documentos em proposta**: VB-DOC-001, 002, 004, 005 e
    006 seguem como proposta para revisão; quando o status mudar, as
    páginas atualizam a citação no mesmo movimento.
