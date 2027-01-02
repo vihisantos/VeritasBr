@@ -9,15 +9,20 @@ Rotas públicas estáticas, issue #14: `/` (início), `/metodologia` e
 nova. Registro em
 `docs/04-tecnologia/paginas-publicas-metodologia-fontes-correcoes.md`.
 
-Catálogo público de fontes, issue #12: `/fontes` consome no servidor
-`GET /fontes` e o rótulo da fonte aprovada da API própria já
+Catálogo público de fontes, issue #12: `/fontes` e a ficha por fonte
+`/fontes/[slug]` consomem no servidor `GET /fontes`, `GET
+/fontes/{slug}` e o rótulo da fonte aprovada da API própria já
 existente, com validação estrita do catálogo conhecido, só IBGE
 Localidades aprovada com cobertura parcial 5.570 de 5.571 e Brasília
 nomeada, conjuntos do TSE inventariados e não aprovados explícitos e
 nenhum rótulo de dado publicado sem proveniência. Sem API configurada
 ou com resposta fora do contrato, a página mantém a política de
 fontes e declara o catálogo ao vivo indisponível, sem exibir status
-de memória. Registro em `docs/03-dados/interface-publica-fontes.md`.
+de memória. A ficha mostra escopo, licença ou motivo de ausência,
+periodicidade ou motivo de ausência e limitações conhecidas como estão
+no catálogo, fonte não aprovada nunca sugere dado publicado dela, e
+slug inválido ou fora do catálogo tem estado próprio sem inventar
+fonte. Registro em `docs/03-dados/interface-publica-fontes.md`.
 
 Busca pública de entes, issue #14: `/busca`, formulário GET que
 funciona sem JavaScript, consultando no servidor a lista `GET /entes`

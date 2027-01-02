@@ -8,6 +8,7 @@ import {
 } from "../_components/pagina-publica";
 import {
   buscarFontes,
+  rotaDaFonte,
   ROTULO_STATUS_FONTE,
   ROTULO_TIPO_FONTE,
   type FonteResumo,
@@ -101,6 +102,17 @@ function CartaoFonte({
         <p>
           Documento que sustenta a entrada,{" "}
           <code className="break-words">{fonte.doc_ref}</code>.
+        </p>
+        <p>
+          <Link
+            href={rotaDaFonte(fonte)}
+            aria-label={`Ficha completa de ${fonte.name}`}
+            className={classeLinkExterno}
+          >
+            Ficha completa desta fonte
+          </Link>
+          , com escopo, licença, periodicidade e limitações conhecidas
+          servidos pela API própria.
         </p>
       </div>
     </li>

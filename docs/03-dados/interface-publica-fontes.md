@@ -5,9 +5,8 @@ Este corte expõe o catálogo de fontes já mergeado
 `docs/03-dados/catalogo-fontes-proveniencia.md`) por endpoints públicos
 somente leitura da API. Ele não fecha a issue #12: o rótulo junto de
 cada dado publicado e o vínculo fino entre dado, coleta e fonte
-seguem como trabalho restante. A página pública de fontes passou a
-consumir estes endpoints em corte posterior, ver a seção própria
-abaixo.
+seguem como trabalho restante. A página pública de fontes e a ficha por fonte passaram a consumir
+estes endpoints em cortes posteriores, ver as seções próprias abaixo.
 
 ## Endpoints
 
@@ -92,3 +91,37 @@ status não conferido. Registro das páginas públicas em
 `docs/04-tecnologia/paginas-publicas-metodologia-fontes-correcoes.md`.
 - A API segue sem documentação interativa nem OpenAPI, conforme a
   ADR 0008, e sem autenticação, por só servir dado público do catálogo.
+
+## Ficha pública por fonte, corte posterior da #12
+
+A rota `/fontes/[slug]` de `apps/web` consome no servidor
+`GET /fontes/{slug}` da API própria, pela mesma
+`VERITASBR_API_BASE_URL` de servidor, e cada cartão do catálogo em
+`/fontes` liga para a ficha da sua fonte. A ficha só é exibida se
+conferir campo a campo com a entrada conhecida daquele slug, incluindo
+escopo, licença ou motivo de ausência, periodicidade ou motivo de
+ausência, limitações conhecidas, cobertura inteira e o bloco
+`public_label` inteiro, com chaves exatas e sem campo extra. Status
+promovido, cobertura completa falsa, slug trocado, redirect, corpo
+acima do teto, tipo de conteúdo errado ou mensagem de erro da API
+recusam a ficha como indisponível, sem republicar mensagem interna.
+
+Só IBGE Localidades está aprovada para ingestão inicial, com cobertura
+parcial de 5.570 de 5.571 municípios e Brasília como exclusão nomeada,
+e só ela sustenta atribuição pública de catálogo, que nunca é
+apresentada como rótulo de dado publicado. Os conjuntos do TSE seguem
+inventariados e não aprovados explícitos na ficha, sem atribuição e
+sem rótulo, e estar no catálogo não autoriza publicar dado deles. As
+demais entradas do IBGE seguem pendentes de avaliação. Valor ausente
+nunca é estimado nem preenchido, ausência segue com o motivo do
+catálogo.
+
+Slug fora do formato tem estado próprio sem chamada, slug bem formado
+fora do catálogo só vira não encontrado com o `404` estruturado
+conferido da API, e resposta `200` de slug desconhecido recusa como
+indisponível em vez de inventar fonte. Sem API configurada neste
+ambiente, a ficha declara indisponível sem exibir status de memória.
+Quando o catálogo mudar de forma legítima, a forma conhecida do
+cliente web atualiza no mesmo movimento. Rótulo junto de cada dado
+publicado e vínculo fino entre dado, coleta e fonte seguem o restante
+da #12, que não fecha neste corte.
