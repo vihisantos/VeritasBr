@@ -102,11 +102,12 @@ tamanho, partido ou governo.
   conta como aprovada nem publicável, vigência desconhecida declarada
   como `not_provided_by_source` e nunca estimada, duplicidade de código
   é defeito nomeado.
-- Estado neste corte: denominador definido e conferido na fonte; o
-  numerador do piloto ainda não foi medido contra uma carga aplicada,
-  então o indicador publicado deste tipo é `unknown` até a medição
-  existir. A coleta nacional da #11 não é reaproveitada como se fosse
-  medição do piloto.
+- Estado medido em 02/01/2027: `complete`, 11 de 11 municípios do
+  recorte presentes no artefato da coleta ao vivo descrita na seção
+  de medição abaixo, com nome e hierarquia conferidos. Sem artefato
+  fornecido ou provisionado a medição volta a `unknown` nomeado,
+  porque o artefato da coleta de medição não está provisionado no
+  ambiente servido.
 
 ### Fontes, tipo principal
 
@@ -118,9 +119,10 @@ tamanho, partido ou governo.
   nunca é inferida, licença e atribuição registradas, cobertura parcial
   da fonte nomeada na ficha, como os 5.570 de 5.571 da IBGE
   Localidades com a exclusão nomeada de Brasília.
-- Estado neste corte: só `ibge-localidades` está aprovada; conjuntos do
-  TSE seguem inventariados e não aprovados, sem aprovação por
-  inferência. Indicador do piloto ainda não medido, `unknown`.
+- Estado medido em 02/01/2027: `partial`, 1 de 13 fontes aplicáveis
+  aprovada, só `ibge-localidades`. As 12 não aprovadas vão nomeadas
+  na seção de medição abaixo, conjuntos do TSE seguem inventariados
+  e não aprovados, sem aprovação por inferência.
 
 ### Ingestão, tipo principal
 
@@ -132,9 +134,12 @@ tamanho, partido ou governo.
   nenhuma carga, nunca publicação parcial; falha de campo complementar
   não derruba o registro principal; diretório de coleta reutilizado é
   recusado.
-- Estado neste corte: pipeline existe para `ibge-localidades` em âmbito
-  nacional; coleta do recorte do piloto, agendamento real e banco
-  provisionado seguem pendentes, indicador `unknown`.
+- Estado medido em 02/01/2027: coleta nacional íntegra registrada na
+  medição abaixo, com bruto, SHA-256 e relatório de qualidade, mas o
+  indicador segue `unknown` nomeado, porque a fonte aprovada não
+  declara calendário fixo e agendamento real e banco provisionado
+  seguem pendentes na #13. Coleta íntegra é evidência, não
+  percentual.
 
 ### Páginas públicas, tipo complementar
 
@@ -180,11 +185,75 @@ futura para a publicação e atualiza retrato, página e este documento
 no mesmo corte.
 
 Este corte entrega a página do recorte e não fecha a issue #15, o
-piloto não entra no ar completo. Restam os follow-ups
-`medicao-do-numerador`, `indicador-junto-do-conteudo` com o indicador
-medido acompanhando cada conteúdo, `reconferencia-do-recorte`
-periódica e a página por município dentro de
-`pagina-publica-do-piloto`.
+piloto não entra no ar completo. Naquele corte restavam os follow-ups
+`medicao-do-numerador`, entregue depois no corte de 02/01/2027 abaixo,
+`indicador-junto-do-conteudo` com o indicador medido acompanhando cada
+conteúdo, `reconferencia-do-recorte` periódica e a página por
+município dentro de `pagina-publica-do-piloto`.
+
+## Medição do numerador, corte da #15 em 02/01/2027
+
+`apps/api/app/piloto/numerador.py` liga o módulo puro de cobertura aos
+artefatos reais existentes, o artefato normalizado da ingestão do IBGE
+consumido pela API de entes da #11, o catálogo da #12 e o resumo de
+execução do pipeline da #13, sem rede, banco, rota ou migration no
+módulo. Sem artefato de cadastro ou sem resumo de execução o tipo é
+`unknown` nomeado, nunca zero. Artefato fora da forma conhecida, sem
+proveniência da fonte oficial ou com validação reprovada é recusado
+com erro nomeado, e município do recorte com nome ou pai divergente
+não conta como presente, fica nomeado como defeito e como faltante.
+Município nacional fora do recorte não é inesperado, está fora do
+escopo da medição.
+
+A medição foi executada de verdade em 02/01/2027
+(America/Sao_Paulo) contra a fonte oficial ao vivo, rodando o pipeline
+da #13 sobre `ibge-localidades` e medindo o artefato produzido:
+
+- **Cadastro, `complete`, 11 de 11:** os 11 municípios do recorte
+  presentes com nome e hierarquia para a UF conferidos, sem
+  faltantes, duplicados ou defeitos. Coleta registrada em
+  `2027-01-02T07:03:47.934119+00:00`, artefato com 5.598 entes e
+  5.570 municípios em âmbito nacional, cobertura nacional parcial
+  nomeada de 5.570 de 5.571 com a exclusão de Brasília (`5300108`),
+  fora do recorte. Brutos com SHA-256
+  `7ca1368dea3af83cba1af84ae8a7e88f1173c97586831d086cc8b3c1ba9c6596`
+  no endpoint de estados e
+  `cf005d0277172793bc3c3409a926aeae307dff6a3468d75c7edf8ffb7b49cf7a`
+  no endpoint de municípios. Este `complete` vale para o artefato
+  medido, ele não afirma artefato provisionado no ambiente servido,
+  onde a API de entes segue sem artefato configurado e a medição sem
+  artefato é `unknown`.
+- **Fontes, `partial`, 1 de 13:** denominador é o catálogo inteiro
+  fora o portal fonte-mãe do TSE, 14 entradas menos o portal, porque
+  nenhuma ficha declara aplicabilidade territorial ao recorte e
+  esconder fonte pendente venderia completude falsa. Aprovada só
+  `ibge-localidades`. Não aprovadas nomeadas, `ibge-malhas` e
+  `ibge-series-estatisticas` em `pending_evaluation` e os 10
+  conjuntos do TSE em `inventoried_not_approved`,
+  `tse-candidatos-2026`, `tse-resultados-2026`,
+  `tse-prestacao-contas-eleitorais-2026`,
+  `tse-prestacao-contas-partidarias-2026`, `tse-partido-2026`,
+  `tse-eleitorado-2026`, `tse-comparecimento-abstencao-2026`,
+  `tse-pesquisas-eleitorais-2026`, `tse-codigos-uf-municipios` e
+  `tse-boletim-urna-2026`. Aprovação nunca é inferida de inventário.
+- **Ingestão, `unknown` nomeado:** a coleta da medição foi íntegra,
+  pipeline `succeeded`, carga gerável, relatório de qualidade
+  aprovado e brutos com SHA-256, com versões nascendo `draft` e sem
+  ser publicável sem revisão própria. O indicador não vira número
+  porque o denominador é coletas esperadas na cadência registrada e
+  `ibge-localidades` declara não ter calendário fixo, além de
+  agendamento real e banco provisionado seguirem pendentes na #13.
+- **Resumo principal, `partial`:** cadastro completo no artefato
+  medido não apaga fontes parciais nem ingestão desconhecida, o
+  piloto não se declara completo nem no ar e a issue #15 segue
+  aberta. A página `/piloto` segue exibindo `unknown` até o
+  follow-up `indicador-junto-do-conteudo` ligar o indicador medido
+  ao conteúdo, divergência declarada em vez de escondida.
+- **Reconferência do recorte na mesma medição:** a URL oficial da
+  região imediata respondeu HTTP 200 com o mesmo SHA-256 das
+  conferências anteriores,
+  `6dfae7ae44f1f77648db29a54854763fc1fab36c1a64a39d748c59fa56ea0f5f`,
+  e o mesmo conjunto de 11 municípios, código e nome, do retrato.
 
 ## Limitações declaradas e follow-ups nomeados
 
@@ -198,10 +267,10 @@ ar e não fecha a issue #15:
 - **`indicador-junto-do-conteudo`:** publicar o indicador calculado
   junto de cada conteúdo do piloto, com faltantes nomeados, ligando o
   módulo puro a uma rota ou à página quando houver dado medido.
-- **`medicao-do-numerador`:** medir cadastro, fontes e ingestão do
-  recorte contra carga e catálogo reais para sair do `unknown` com
-  evidência, em vez de reaproveitar números nacionais como se fossem do
-  piloto.
+- **`medicao-do-numerador`:** entregue no corte de 02/01/2027, ver
+  seção própria acima. Resta provisionar o artefato medido no
+  ambiente servido e repetir a medição a cada coleta nova, sem
+  reaproveitar número velho como medição atual.
 - **`reconferencia-do-recorte`:** reconferir a composição da região
   imediata na API oficial antes da publicação e sempre que o IBGE
   atualizar a divisão territorial.
