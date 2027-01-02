@@ -186,7 +186,7 @@ def test_cadastro_artefato_invalido_eh_recusado_sem_numero(mutacao):
 def test_cadastro_aceita_chaves_extras_do_pipeline():
     artefato = _artefato(
         catalog={"slug": "ibge-localidades", "status": "approved_initial_ingestion"},
-        quality_report={"ok": True},
+        quality_report={"ok": True, "errors": []},
     )
     assert medir_cadastro(artefato).indicador.status is StatusCobertura.COMPLETE
 
@@ -212,12 +212,13 @@ def test_fontes_reais_uma_aprovada_de_treze_aplicaveis_parcial_nomeado():
     )
 
 
-def test_fontes_catalogo_vazio_eh_unknown_sem_numero():
-    medicao = medir_fontes(())
-    assert medicao.indicador.status is StatusCobertura.UNKNOWN
-    assert medicao.indicador.razao is None
-    assert medicao.indicador.percentual is None
-    assert medicao.desconhecido_motivo
+def test_fontes_catalogo_vazio_eh_recusado_sem_atalho_para_unknown():
+    # Vazio é remoção de todas as entradas registradas, não ausência
+    # legítima de denominador, então recusa como qualquer subconjunto.
+    with pytest.raises(
+        ValueError, match="denominador não muda por parâmetro"
+    ):
+        medir_fontes(())
 
 
 def test_fontes_catalogo_invalido_eh_recusado():
@@ -302,3 +303,296 @@ def test_medicao_nao_altera_artefato_recebido():
     copia = copy.deepcopy(artefato)
     medir_cadastro(artefato)
     assert artefato == copia
+
+
+URL_ESTADOS = "https://servicodados.ibge.gov.br/api/v1/localidades/estados"
+URL_MUNICIPIOS = "https://servicodados.ibge.gov.br/api/v1/localidades/municipios"
+
+
+@pytest.mark.parametrize(
+    "mutacao",
+    [
+        # Uma URL genérica do domínio não é a coleta registrada.
+        lambda a: a["provenance"].update(
+            source_urls=["https://servicodados.ibge.gov.br/api/v1/localidades"]
+        ),
+        lambda a: a["provenance"].update(source_urls=[URL_ESTADOS]),
+        lambda a: a["provenance"].update(
+            source_urls=[URL_ESTADOS, URL_MUNICIPIOS, URL_MUNICIPIOS]
+        ),
+        # Hash com chave estranha ou faltando uma URL não vincula.
+        lambda a: a["provenance"].update(
+            content_sha256={"https://example.invalid/coleta": HASH}
+        ),
+        lambda a: a["provenance"].update(
+            content_sha256={URL_ESTADOS: HASH}
+        ),
+        lambda a: a["provenance"].update(collected_at="ontem de manhã"),
+        lambda a: a["provenance"].update(collected_at="2027-01-02T04:00:00"),
+        lambda a: a["provenance"].update(collected_at=None),
+    ],
+)
+def test_cadastro_proveniencia_nao_vinculada_eh_recusada(mutacao):
+    artefato = _artefato()
+    mutacao(artefato)
+    with pytest.raises(ValueError, match="medição do numerador recusada"):
+        medir_cadastro(artefato)
+
+
+@pytest.mark.parametrize(
+    "relatorio",
+    [
+        {"ok": False, "errors": []},
+        {"ok": True, "errors": ["falha nomeada"]},
+        {"ok": True},
+        None,
+        {
+            "ok": True,
+            "errors": [],
+            "source_slug": "tse-resultados-2026",
+        },
+        {
+            "ok": True,
+            "errors": [],
+            "collected_at": "2027-01-01T04:00:00+00:00",
+        },
+        {
+            "ok": True,
+            "errors": [],
+            "artifacts": [
+                {"url": URL_ESTADOS, "sha256": "b" * 64},
+                {"url": URL_MUNICIPIOS, "sha256": HASH},
+            ],
+        },
+    ],
+)
+def test_cadastro_quality_report_reprovado_ou_de_outra_coleta_recusa(relatorio):
+    artefato = _artefato(quality_report=relatorio)
+    with pytest.raises(ValueError, match="medição do numerador recusada"):
+        medir_cadastro(artefato)
+
+
+def test_cadastro_quality_report_da_mesma_coleta_eh_aceito():
+    artefato = _artefato(
+        quality_report={
+            "ok": True,
+            "errors": [],
+            "source_slug": "ibge-localidades",
+            "source_status": "approved_initial_ingestion",
+            "collected_at": "2027-01-02T04:00:00+00:00",
+            "artifacts": [
+                {"url": URL_ESTADOS, "sha256": HASH},
+                {"url": URL_MUNICIPIOS, "sha256": HASH},
+            ],
+        }
+    )
+    assert medir_cadastro(artefato).indicador.status is StatusCobertura.COMPLETE
+
+
+@pytest.mark.parametrize(
+    "catalogo",
+    [
+        {"slug": "ibge-localidades", "status": "pending_evaluation"},
+        {
+            "slug": "ibge-localidades",
+            "status": "approved_initial_ingestion",
+            "official_url": "https://example.invalid",
+        },
+    ],
+)
+def test_cadastro_vinculo_catalogo_divergente_eh_recusado(catalogo):
+    with pytest.raises(ValueError, match="medição do numerador recusada"):
+        medir_cadastro(_artefato(catalog=catalogo))
+
+
+def _catalogo_adulterado(slug, **mudancas):
+    return tuple(
+        replace(entrada, **mudancas) if entrada.slug == slug else entrada
+        for entrada in CATALOG
+    )
+
+
+def test_fontes_catalogo_injetado_nao_promove_tse_a_aprovado():
+    adulterado = _catalogo_adulterado(
+        "tse-resultados-2026", status="approved_initial_ingestion"
+    )
+    with pytest.raises(ValueError, match="aprovação não nasce de parâmetro"):
+        medir_fontes(adulterado)
+    with pytest.raises(ValueError, match="aprovação não nasce de parâmetro"):
+        medir_ingestao(_resumo_sucesso(), adulterado)
+
+
+def test_fontes_catalogo_injetado_nao_inventa_aprovada_nem_muda_tipo():
+    inventada = replace(
+        next(e for e in CATALOG if e.slug == "ibge-localidades"),
+        slug="fonte-inventada",
+    )
+    with pytest.raises(ValueError, match="denominador não muda por parâmetro"):
+        medir_fontes(CATALOG + (inventada,))
+    with pytest.raises(ValueError, match="denominador não muda por parâmetro"):
+        medir_fontes(_catalogo_adulterado("ibge-localidades", kind="portal"))
+
+
+@pytest.mark.parametrize(
+    "catalogo",
+    [
+        # Só a aprovada: o bypass que media fontes complete 1/1
+        # escondendo as 12 não aprovadas registradas.
+        tuple(e for e in CATALOG if e.slug == "ibge-localidades"),
+        # Sem as não aprovadas, mantendo aprovada e portal.
+        tuple(
+            e
+            for e in CATALOG
+            if e.status == "approved_initial_ingestion"
+            or e.kind == "portal"
+        ),
+        # Só o portal removido.
+        tuple(e for e in CATALOG if e.kind != "portal"),
+        # Só a aprovada removida.
+        tuple(e for e in CATALOG if e.slug != "ibge-localidades"),
+        # Adição de slug desconhecido, mesmo sem aprovação.
+        CATALOG
+        + (
+            replace(
+                next(e for e in CATALOG if e.slug == "ibge-localidades"),
+                slug="fonte-inventada",
+                status="pending_evaluation",
+            ),
+        ),
+    ],
+)
+def test_fontes_catalogo_injetado_nao_encolhe_nem_inventa_denominador(
+    catalogo,
+):
+    with pytest.raises(
+        ValueError, match="denominador não muda por parâmetro"
+    ):
+        medir_fontes(catalogo)
+
+
+def test_ingestao_catalogo_subconjunto_tambem_eh_recusado():
+    so_aprovada = tuple(
+        e for e in CATALOG if e.slug == "ibge-localidades"
+    )
+    with pytest.raises(
+        ValueError, match="denominador não muda por parâmetro"
+    ):
+        medir_ingestao(_resumo_sucesso(), so_aprovada)
+
+
+def test_fontes_rebaixamento_conservador_por_parametro_segue_parcial():
+    rebaixado = _catalogo_adulterado(
+        "ibge-localidades", status="pending_evaluation"
+    )
+    medicao = medir_fontes(rebaixado)
+    assert medicao.aprovadas == ()
+    assert medicao.indicador.status is StatusCobertura.PARTIAL
+    assert medicao.indicador.observado_unico == 0
+
+
+@pytest.mark.parametrize(
+    "resumo",
+    [
+        _resumo_sucesso(
+            artifacts=[
+                {"url": "https://example.invalid/estados", "sha256": HASH},
+                {"url": URL_MUNICIPIOS, "sha256": HASH},
+            ]
+        ),
+        _resumo_sucesso(artifacts=[{"url": URL_ESTADOS, "sha256": HASH}]),
+        _resumo_sucesso(
+            artifacts=[
+                {"url": URL_ESTADOS, "sha256": HASH},
+                {"url": URL_ESTADOS, "sha256": HASH},
+            ]
+        ),
+        _resumo_sucesso(collected_at=None),
+        _resumo_sucesso(collected_at="ontem de manhã"),
+        _resumo_sucesso(collected_at="2027-01-02T04:00:00"),
+        _resumo_sucesso(publishable=True),
+        _resumo_sucesso(stage="collection"),
+        _resumo_sucesso(
+            quality_report={
+                "ok": True,
+                "errors": [],
+                "artifacts": [
+                    {"url": URL_ESTADOS, "sha256": "b" * 64},
+                    {"url": URL_MUNICIPIOS, "sha256": HASH},
+                ],
+            }
+        ),
+        _resumo_sucesso(
+            quality_report={
+                "ok": True,
+                "errors": [],
+                "collected_at": "2027-01-01T04:00:00+00:00",
+            }
+        ),
+    ],
+)
+def test_ingestao_evidencia_nao_vinculada_eh_recusada(resumo):
+    with pytest.raises(ValueError, match="medição do numerador recusada"):
+        medir_ingestao(resumo)
+
+
+@pytest.mark.parametrize(
+    "resumo",
+    [
+        _resumo_sucesso(
+            status="failed", stage="collection", loadable=False,
+            publishable=True, artifacts=[], quality_report={},
+            errors=["coleta falhou"],
+        ),
+        _resumo_sucesso(
+            status="failed", stage="collection", loadable=True,
+            artifacts=[], quality_report={}, errors=["coleta falhou"],
+        ),
+        _resumo_sucesso(
+            status="failed", stage="collection", loadable=False,
+            artifacts=[], quality_report={}, errors=[],
+        ),
+        _resumo_sucesso(
+            status="failed", stage="etapa-inventada", loadable=False,
+            artifacts=[], quality_report={}, errors=["coleta falhou"],
+        ),
+    ],
+)
+def test_ingestao_falha_fora_da_forma_do_pipeline_eh_recusada(resumo):
+    with pytest.raises(ValueError, match="medição do numerador recusada"):
+        medir_ingestao(resumo)
+
+
+def test_ingestao_motivo_unknown_deriva_do_estado_declarado():
+    padrao = medir_ingestao(_resumo_sucesso())
+    assert "agendamento real pendente na #13" in padrao.desconhecido_motivo
+    assert "banco provisionado pendente na #13" in padrao.desconhecido_motivo
+    avancado = medir_ingestao(
+        _resumo_sucesso(),
+        agendamento_registrado=True,
+        banco_provisionado=True,
+    )
+    assert "pendente na #13" not in avancado.desconhecido_motivo
+    assert "Sem calendário fixo" in avancado.desconhecido_motivo
+    assert avancado.indicador.status is StatusCobertura.UNKNOWN
+    assert avancado.indicador.percentual is None
+
+
+def test_ingestao_sem_pendencia_segue_unknown_sem_denominador_fornecido():
+    catalogo = _catalogo_adulterado(
+        "ibge-localidades", update_frequency="Mensal, dia 1"
+    )
+    medicao = medir_ingestao(
+        _resumo_sucesso(),
+        catalogo,
+        agendamento_registrado=True,
+        banco_provisionado=True,
+    )
+    assert medicao.indicador.status is StatusCobertura.UNKNOWN
+    assert medicao.indicador.razao is None
+    assert "não fornecido à medição" in medicao.desconhecido_motivo
+    assert "pendente" not in medicao.desconhecido_motivo
+
+
+def test_ingestao_estado_declarado_fora_de_booleano_eh_recusado():
+    with pytest.raises(ValueError, match="medição do numerador recusada"):
+        medir_ingestao(_resumo_sucesso(), agendamento_registrado="sim")
