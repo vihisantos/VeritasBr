@@ -44,6 +44,12 @@ const paginasPublicas = [
       "Política de correções, contestação e direito de resposta, e o estado do canal de contestação.",
   },
   {
+    href: "/entes",
+    titulo: "Entes federativos",
+    texto:
+      "Página de cada ente por código IBGE, servida pela API pública de entes quando ela estiver configurada, com proveniência e cobertura parcial declarada.",
+  },
+  {
     href: "/piloto",
     titulo: "Piloto territorial",
     texto:
@@ -64,9 +70,11 @@ export default function Home() {
         </h1>
         <p className="text-lg text-neutral-700">
           Esta é a base técnica da Etapa 1, ainda sem funcionalidade de
-          negócio. O único dado publicado nesta base é o recorte territorial
+          negócio. Os dados publicados nesta base são o recorte territorial
           do piloto, com a fonte oficial ao lado e o indicador de cobertura
-          ainda desconhecido. Não há busca, login nem coleta ativa aqui.
+          ainda desconhecido, e as páginas de entes federativos, que mostram
+          dado indisponível enquanto a API de entes não estiver configurada
+          neste ambiente. Não há busca, login nem coleta ativa aqui.
         </p>
       </header>
 

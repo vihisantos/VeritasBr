@@ -7,6 +7,7 @@ const rotas = [
   { href: "/fontes", rotulo: "Fontes" },
   { href: "/correcoes", rotulo: "Correções" },
   { href: "/piloto", rotulo: "Piloto" },
+  { href: "/entes", rotulo: "Entes" },
 ] as const;
 
 export type RotaPublica = (typeof rotas)[number]["href"];

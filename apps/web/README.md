@@ -32,8 +32,10 @@ npm run dev
 ```
 
 A página inicial fica em http://localhost:3000 e declara que é um
-esqueleto em construção, com o recorte do piloto como único dado
-publicado nesta base.
+esqueleto em construção, com o recorte do piloto e as páginas de
+entes federativos como dados publicados nesta base, estas últimas
+mostrando dado indisponível enquanto a API de entes não estiver
+configurada.
 
 ## Verificações
 
@@ -48,6 +50,8 @@ npm run start
 
 - Leitura pública sem conta, conforme a ADR 0003. Não há área interna nem
   autenticação nesta base.
-- Nenhuma chamada a API, banco ou serviço externo.
+- Sem banco nem serviço externo direto. A única chamada é à API
+  pública de entes, somente no servidor e somente quando
+  VERITASBR_API_BASE_URL estiver configurada, ver .env.example.
 - Este esqueleto não está publicado. A produção atual segue na raiz do
   repositório e não foi tocada por esta entrega.
